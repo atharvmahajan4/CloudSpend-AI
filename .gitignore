@@ -1,0 +1,2 @@
+__pycache__/
+.env\n.env.*\n.dev.vars*\n.venv/\n.openai/\ndist/server/\n

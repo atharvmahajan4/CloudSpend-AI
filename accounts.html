@@ -1,0 +1,49 @@
+<style>
+#account input,#account select{width:100%;margin:6px 0 12px}#account button{margin:5px 3px}#account{max-height:88vh}#account h2{margin-bottom:9px}
+.cloud #prefs label:first-child,.cloud footer button,.viewer #bodyRows button,.viewer button[onclick^="edit"],.viewer button[onclick^="upload"]{display:none}
+#identity{background:#224176;color:white;border:none;overflow-wrap:anywhere}
+</style>
+<dialog id="account"></dialog>
+<script>
+let me=null,busy=false
+const identity=document.createElement('button')
+identity.id='identity';identity.textContent='Sign in / Create team';mode.before(identity)
+async function api(path,data={}){
+let res=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+let value=await res.json()
+if(!res.ok)throw Object.assign(Error(value.error),{status:res.status})
+return value}
+function box(content){
+account.innerHTML=content+'<button onclick="account.close()">Close</button>'
+if(!account.open)account.showModal()}
+function auth(type='login'){
+box('<h2>Cloud workspace</h2><button onclick="auth()">Sign in</button><button onclick="auth(\'signup\')">Create team</button><button onclick="auth(\'join\')">Join team</button><hr><form id="accessForm">'+
+(type==='login'?'':'<label>Your name<input name="name" required maxlength=50></label>')+
+(type==='signup'?'<label>Company name<input name="org" required maxlength=60></label><p>You will receive a private login key. Save it in your password manager.</p>':'<label>'+(type==='login'?'Private login key':'One-time invitation code')+'<input name="code" type=password required autocomplete=off></label>')+
+'<button class=blue>Continue</button></form><p>Local data stays separate. Cloud accounts work inside this private site.</p>')
+accessForm.onsubmit=async e=>{e.preventDefault();const formEl=e.currentTarget,btn=formEl.querySelector('button');btn.disabled=true
+try{let result=await api(type,Object.fromEntries(new FormData(formEl)))
+if(result.secret){box('<h2>Save your private login key</h2><p>This key is shown once. Anyone with it can access your account. There is no recovery yet.</p><input readonly id=loginKey onclick="this.select()"><button class=blue onclick="location.reload()">I saved my key</button>');loginKey.value=result.secret;account.onclose=()=>location.reload()}
+else location.reload()}catch(err){alert(err.message);btn.disabled=false}}
+}
+identity.onclick=()=>me?teamPanel():auth()
+async function teamPanel(){
+box('<h2>'+esc(me.title)+'</h2><p>'+esc(me.label)+' · '+me.access+'</p><div id=peopleList></div><button onclick="api(\'logout\').then(()=>location.reload()).catch(e=>alert(e.message))">Sign out</button>')
+if(me.access!=='Owner')return
+try{let people=JSON.parse((await api('team')).people)
+peopleList.innerHTML=people.map(x=>'<p>'+esc(x.name)+' · '+esc(x.role)+(x.role==='Owner'?'':' <button data-remove="'+x.id+'">Remove</button>')+'</p>').join('')+'<hr><label>New member role<select id=rolePick><option>Viewer</option><option>Editor</option></select></label><button class=blue id=newInvite>Create invite code</button><div id=inviteResult></div>'
+peopleList.querySelectorAll('[data-remove]').forEach(el=>el.onclick=async()=>{if(confirm('Remove this member and revoke their sessions?'))try{await api('remove',{id:el.dataset.remove});teamPanel()}catch(e){alert(e.message)}})
+newInvite.onclick=async()=>{try{let r=await api('invite',{role:rolePick.value});inviteResult.innerHTML='<p>Single use · 24 hours. Recipient also needs site access.</p><input readonly onclick="this.select()">';inviteResult.lastChild.value=r.code}catch(e){alert(e.message)}}
+}catch(e){alert(e.message)}}
+const localCommit=commit,localEdit=edit,localRender=render
+render=()=>{localRender();if(me){workspace.textContent=me.title+' / '+me.access;mode.textContent='Cloud workspace';document.querySelector('footer').textContent='Cloud data is shared with your team. Savings depend on contract terms.'}}
+edit=i=>me?.access==='Viewer'?alert('Viewer access is read-only'):localEdit(i)
+commit=async(data,s=false)=>{
+if(!me)return localCommit(data,s)
+if(busy)return alert('Saving. Retry in a moment.')
+busy=true;mode.textContent='Saving…'
+try{let result=await api('save',{items:data,rev:me.rev});me.rev=result.rev;rows=data;search.value='';render()}
+catch(e){mode.textContent='Unsaved';alert(e.message)}finally{busy=false}}
+document.querySelector('main').inert=true;identity.disabled=true
+api('me').then(u=>{me=u;rows=u.items;isDemo=false;document.body.classList.add('cloud');if(u.access==='Viewer')document.body.classList.add('viewer');identity.textContent='Team · '+u.label;render()}).catch(e=>{if(e.status!==401)mode.textContent='Cloud offline · Local only'}).finally(()=>{identity.disabled=false;document.querySelector('main').inert=false})
+</script>
