@@ -12,7 +12,7 @@ import ssl
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 from integrations import collect
 
-ENDPOINT = 'https://cloudspend-atharv-29.honestbluebell64.chatgpt.site/connector'
+ENDPOINT = 'https://cloudspend-ai-atharv.onrender.com/connector'
 
 
 class NoRedirect(HTTPRedirectHandler):

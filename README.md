@@ -1,5 +1,6 @@
 # CloudSpend AI
 
+[Open CloudSpend on Render](https://cloudspend-ai-atharv.onrender.com)
 A FinOps dashboard for reviewing SaaS seats and monthly cloud charges. It separates estimated savings from actual spending and runs without a paid API.
 
 ## Try the dashboard
@@ -87,7 +88,7 @@ Keep outer hosting restrictions until the Google flow is verified. Never remove 
 
 ## Workspace update · December 2026
 
-The [hosted dashboard](https://cloudspend-atharv-29.honestbluebell64.chatgpt.site) opens Google sign-in before serving protected workspace assets. Use a separate test workspace for invitation and recovery exercises.
+The [hosted dashboard](https://cloudspend-ai-atharv.onrender.com) opens Google sign-in before serving protected workspace assets. Use a separate test workspace for invitation and recovery exercises.
 
 - The spend chart splits active and inactive seats. Estimated savings depend on contract terms. Confirmed amounts, provider budgets, renewal flags, manually supplied FX rates and display settings are browser preferences. These do not update vendor contracts.
 - Reports exports six Excel sheets or an image-based A4 PDF. Cloud preview bills are excluded from workspace reports. The cloud tab can separately export the selected provider. Snapshot JSON is sensitive and should be stored privately.
