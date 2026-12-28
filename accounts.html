@@ -59,7 +59,7 @@ peopleList.querySelectorAll('[data-remove]').forEach(el=>el.onclick=async()=>{if
 newInvite.onclick=async()=>{try{let r=await api('invite',{role:rolePick.value});inviteResult.innerHTML='<p>Single use · 24 hours. Recipient also needs site access.</p><input readonly onclick="this.select()">';inviteResult.lastChild.value=r.code}catch(e){alert(e.message)}}
 }catch(e){alert(e.message)}}
 const localCommit=commit,localEdit=edit,localRender=render
-render=()=>{localRender();if(me){workspace.textContent=me.title+' / '+me.access;mode.textContent=page===3&&experimenting?'Sample billing data':'Cloud workspace';document.querySelector('footer').textContent='Cloud data is shared with your team. Savings depend on contract terms.'}}
+render=()=>{localRender();if(me){prefs.org.value=me.title;prefs.org.readOnly=true;document.querySelector("main").dataset.org=me.title;workspace.textContent=me.title+' / '+me.access;mode.textContent=page===3&&experimenting?'Sample billing data':'Cloud workspace';document.querySelector('footer').textContent='Cloud data is shared with your team. Savings depend on contract terms.'}}
 edit=i=>me?.access==='Viewer'?alert('Viewer access is read-only'):localEdit(i)
 commit=async(data,s=false)=>{
 if(!me)return localCommit(data,s)

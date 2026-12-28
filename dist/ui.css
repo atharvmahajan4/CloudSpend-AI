@@ -17,3 +17,40 @@ header strong{padding-left:6px;font-size:19px}nav{display:grid;gap:6px}nav butto
 #desk article{overflow-wrap:anywhere}
 #desk td:first-child{white-space:normal;overflow-wrap:anywhere}
 @media print{header,.top,.tools,footer,dialog,button:not(.column),input{display:none!important}main{margin:0;padding:0}article,section{break-inside:avoid}body,article,section,article.blue,article.blue p{background:white;color:black}.hist{flex-wrap:wrap}.column{min-width:65px}*{print-color-adjust:exact}}
+:root{--bg:#f5f3e9;--card:#fffef8;--ink:#20251b;--muted:#626656;--line:#dfdfd0;--accent:#506813;--mint:#067452;--chart:#829b30;--warn:#a44c21}
+html.dark{--bg:#111315;--card:#1c1f23;--ink:#f5f5f0;--muted:#b2b6ae;--line:#34383a;--accent:#c8f560;--mint:#34d399;--chart:#c8f560;--warn:#ffb547}
+body{font-variant-numeric:tabular-nums;accent-color:var(--accent)}
+header{background:#191c1a;color:#fafbf4;border:1px solid #333832;box-shadow:0 12px 35px #0001;flex-wrap:nowrap}
+header strong{display:flex;align-items:center;letter-spacing:-.9px}strong span{color:#c8f560;margin-left:4px}
+nav button{color:#bec4b9;font-weight:550;display:flex;align-items:center}
+nav button:hover,header #identity{background:#2b302a;color:#eef2e7}
+nav .on,button.blue{background:#c8f560;color:#18200c;box-shadow:none;border-color:#afda47;font-weight:700}
+#mode{background:#272e24;color:#c8f560}
+.top button:first-child{color:var(--accent);border-color:var(--chart)}
+h1{font-size:clamp(27px,3vw,38px);letter-spacing:-1.6px;font-weight:650}
+h2,section strong{font-size:17px;letter-spacing:-.45px}
+article,section,dialog{border-radius:20px;box-shadow:0 4px 15px #00000006}
+article.blue{background:repeating-radial-gradient(ellipse at 120% 160%,transparent 0 10px,#2c400d21 11px 12px),#c8f560;color:#17210b}
+article.blue p{color:#36431e}article b{font-size:clamp(26px,2.5vw,39px);letter-spacing:-1.5px}
+button{transition:transform .16s,filter .16s}button:hover{transform:translateY(-1px);filter:brightness(1.08)}
+:focus-visible{outline:2px solid var(--chart);outline-offset:3px}
+.bar{background:var(--line);height:9px}.bar div,.column.selected div{background:var(--chart)}.column div{background:var(--mint)}
+.bar div,.column div{animation:grow .42s ease-out;transform-origin:left}.column div{transform-origin:bottom;animation-name:rise}
+@keyframes grow{from{transform:scaleX(0)}}@keyframes rise{from{transform:scaleY(0)}}
+.line:nth-child(even) .bar div{background:var(--mint)}
+.line span:first-child,td:first-child{text-transform:capitalize}
+tr:hover{background:var(--bg)}td button{padding:6px 10px}
+dialog::backdrop{background:#090d0bc9;backdrop-filter:blur(5px)}
+#billDialog{width:min(610px,94vw)}#answer{padding:15px;border-radius:13px;background:var(--bg)}
+#answer .bar{background:var(--card)}.metric{margin:12px 0}.metric .row{gap:4px;margin-bottom:5px;overflow-wrap:anywhere}
+#answer strong,.metric strong{font-size:15px;letter-spacing:0}
+#dates{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:14px;text-align:center}
+#dates button{padding:7px 0;min-width:0}#dates .due{background:var(--chart);color:var(--bg);font-weight:bold}
+#dates .urgent{background:#ffb547;color:#151515}#dates .past{background:#ff7868;color:#191919}
+#dates button:disabled{opacity:.65;cursor:default}
+#calInfo a{color:var(--accent)}.warning{color:var(--warn)}
+@media(min-width:1001px){header{inset:14px auto 14px 14px;border-radius:21px;overflow:auto}main{margin-left:234px}nav{margin-top:22px}#identity{margin-top:auto}header:has(#identity) #mode{margin:0}}
+@media(max-width:1000px){header{flex-wrap:wrap}nav{flex-wrap:nowrap;overflow:auto}nav button{flex:1;justify-content:center;white-space:nowrap}}
+@media(max-width:600px){nav svg{display:none}header{padding:12px 8px}#mode{display:none}#identity{margin-left:auto;font-size:12px;padding:7px}nav{gap:0}nav button{padding:9px 3px;font-size:11px}.row{gap:8px}.top button{padding:6px;font-size:12px}.line{grid-template-columns:29% 1fr 32%}.grid{grid-template-columns:minmax(0,1fr)}.top .row{gap:4px}#prefs label{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{@page{size:A4;margin:12mm}header,#hint button,.top,.tools,footer,dialog,button:not(.column),input,select{display:none!important}html.dark,:root{--bg:white;--card:white;--ink:#131913;--muted:#475044;--mint:#097855;--chart:#719125;--line:#ddd;color-scheme:light}main{margin:0;padding:0}main:before{content:"CloudSpend AI   /   " attr(data-org);font-weight:bold}.grid{grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.charts{grid-template-columns:1.4fr 1fr}article,section{padding:11px}article b{font-size:20px}td,th{padding:6px;font-size:11px}td:last-child:not(#desk td),th:last-child:not(#desk th){display:none}.calendar{display:none}.line{font-size:12px;margin:10px 0}.ring{width:96px}.hole{width:76px}.legend{padding:0}tr{break-inside:avoid}}
