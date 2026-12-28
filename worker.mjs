@@ -21,7 +21,7 @@ if(client){
  }else if(['/signup','/join','/login','/recover','/backup-key'].includes(p))return out({error:'Use Google sign-in'},403)
 }
 if(p==='/finance.js'||p==='/desk.js')return new Response(p==='/finance.js'?finance:deskJS,{headers:{'Content-Type':'text/javascript;charset=utf-8','Cache-Control':'no-store'}})
-if(p==='/'||p==='/ui.css')return new Response(p==='/'?html:css,{headers:{'Content-Type':p==='/'?'text/html;charset=utf-8':'text/css','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()', 'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self'" ,'Cache-Control':'no-store'}})
+if(p==='/'||p==='/ui.css')return new Response(p==='/'?(client?html.replace('<html ','<html data-hosted="true" '):html):css,{headers:{'Content-Type':p==='/'?'text/html;charset=utf-8':'text/css','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()', 'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self'" ,'Cache-Control':'no-store'}})
 if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')!=='application/json')return out({error:'Invalid request'},403)
 
 const max=['/save','/billing'].includes(p)?1500000:p==='/google'?12000:4096
@@ -112,7 +112,15 @@ if(u.access==='Owner'){
 if(p==='/history')return out(await sql(`SELECT coalesce(json_agg(json_build_object('rev',rev,'actor',actor,'at',saved_at,'operation',operation,'apps',jsonb_array_length(items),'charges',jsonb_array_length(billing->'lines')) ORDER BY rev DESC),'[]')::text AS history FROM team_history WHERE team=$1`,u.team))
 if(p==='/restore'&&Number.isInteger(b.version))return await write('restore',{rev:b.version})
 if(p==='/cancel-invites'){await sql('DELETE FROM invites WHERE team=$1',u.team);return out({})}
-if(p==='/team')return out(await sql("SELECT json_agg(json_build_object('id',id,'name',label,'role',access))::text AS people FROM members WHERE team=$1",u.team))
+if(p==='/team')return out(await sql("SELECT json_agg(json_build_object('id',id,'name',label,'role',access))::text AS people,(SELECT coalesce(json_agg(json_build_object('role',access,'expiry',expires)),'[]')::text FROM invites WHERE team=$1 AND expires>now()) AS pending FROM members WHERE team=$1",u.team))
+if(p==='/role'&&['Viewer','Editor'].includes(b.role)){
+ const changed=await sql("UPDATE members SET access=$3 WHERE team=$1 AND id=$2 AND access<>'Owner' RETURNING id",u.team,b.id,b.role)
+ return changed?out({ok:true}):out({error:'Member not found'},404)
+}
+if(p==='/snapshot'&&Number.isInteger(b.version)){
+ const snapshot=await sql('SELECT items::text AS items,billing::text AS billing FROM team_history WHERE team=$1 AND rev=$2',u.team,b.version)
+ return snapshot?out(snapshot):out({error:'Snapshot unavailable'},404)
+}
 if(p==='/invite'){let code=key();await sql('INSERT INTO invites(token,team,access) VALUES($1,$2,$3)',await hash(code),u.team,b.role==='Editor'?'Editor':'Viewer');return out({code})}
 if(p==='/remove'){await sql("DELETE FROM members WHERE team=$1 AND id=$2 AND access<>'Owner'",u.team,b.id);return out({})}
 }

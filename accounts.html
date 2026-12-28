@@ -35,7 +35,7 @@ else location.reload()}catch(err){alert(err.message);btn.disabled=false}}
 }
 identity.onclick=()=>me?teamPanel():auth()
 async function teamPanel(){
-box('<h2>'+esc(me.title)+'</h2><p>'+esc(me.label)+' · '+me.access+'</p><div id=peopleList></div><button onclick="api(\'logout\').then(()=>location.reload()).catch(e=>alert(e.message))">Sign out</button>')
+box('<h2>'+esc(me.title)+'</h2><p>Signed in · '+me.access+'</p><div id=peopleList></div><button onclick="api(\'logout\').then(()=>location.reload()).catch(e=>alert(e.message))">Sign out</button>')
 peopleList.insertAdjacentHTML('beforebegin','<button id=rotate>Replace recovery key</button><button id=revoke>Sign out everywhere</button>')
 if(me.googleMode)rotate.hidden=true;
 rotate.onclick=()=>{
@@ -44,20 +44,66 @@ rotate.onclick=()=>{
 }
 revoke.onclick=async()=>{if(confirm('Sign out of all devices?'))try{await api('logout-all');location.reload()}catch(e){alert(e.message)}}
 if(me.access!=='Owner')return
-try{let people=JSON.parse((await api('team')).people)
-peopleList.innerHTML=people.map(x=>'<p>'+esc(x.name)+' · '+esc(x.role)+(x.role==='Owner'?'':' <button data-remove="'+x.id+'">Remove</button>')+'</p>').join('')+'<hr><label>New member role<select id=rolePick><option>Viewer</option><option>Editor</option></select></label><button class=blue id=newInvite>Create invite code</button><div id=inviteResult></div>'
-peopleList.insertAdjacentHTML('beforeend','<button id=cancelCodes>Revoke pending invites</button><button id=versions>Version history</button>')
-cancelCodes.onclick=async()=>{if(confirm('Revoke all unused invitation codes?'))try{await api('cancel-invites');inviteResult.textContent='Pending codes revoked.'}catch(e){alert(e.message)}}
-versions.onclick=async()=>{
+try{
+ const result=await api('team')
+ const people=JSON.parse(result.people),pending=JSON.parse(result.pending||'[]')
+ peopleList.innerHTML='<hr><h2>Team members</h2>'+people.map(x=>'<div class=row><strong style="font-size:15px">'+esc(x.name)+'</strong>'+(x.role==='Owner'?'<small>Owner</small>':'<div><button data-role="'+x.id+'">'+x.role+' · Change</button><button data-remove="'+x.id+'">Remove</button></div>')+'</div>').join('')+
+ '<hr><h2>Invite a member</h2><label>Access<select id=rolePick><option>Viewer</option><option>Editor</option></select></label><p>Viewers can read and export reports. Editors can also change licenses and bills.</p><button class=blue id=newInvite>Create invite code</button><div id=inviteResult></div><h3>Pending invitations</h3><div id=pendingList></div><button id=cancelCodes>Revoke pending invites</button><hr><button id=versions>Version history</button>'
+ pendingList.innerHTML=pending.map(r=>'<p>'+esc(r.role)+' · expires '+stamp(r.expiry)+'</p>').join('')||'<p>None pending</p>'
+ peopleList.querySelectorAll('[data-role]').forEach(btn=>btn.onclick=async()=>{
+ const person=people.find(x=>x.id===btn.dataset.role),role=person.role==='Editor'?'Viewer':'Editor'
+ if(confirm('Change '+person.name+' to '+role+'?'))try{await api('role',{id:person.id,role});teamPanel()}catch(e){alert(e.message)}
+ })
+ cancelCodes.onclick=async()=>{if(confirm('Revoke all unused invitation codes?'))try{await api('cancel-invites');teamPanel()}catch(e){alert(e.message)}}
+ versions.onclick=historyPanel
+ peopleList.querySelectorAll('[data-remove]').forEach(el=>el.onclick=async()=>{if(confirm('Remove this member and revoke their sessions?'))try{await api('remove',{id:el.dataset.remove});teamPanel()}catch(e){alert(e.message)}})
+ newInvite.onclick=async()=>{try{
+ const role=rolePick.value,r=await api('invite',{role})
+ inviteResult.innerHTML='<p>Single use · expires in 24 hours. Share privately.</p><input readonly aria-label="Invite code" onclick="this.select()"><button id=copyCode>Copy invitation</button> <a id=draft>Draft email ↗</a>'
+ inviteResult.querySelector('input').value=r.code
+ const message='Join '+me.title+' as '+role+' at '+location.origin+' — choose Accept a team invitation and use this code within 24 hours: '+r.code
+ draft.href='mailto:?subject=CloudSpend%20invitation&body='+encodeURIComponent(message)
+ copyCode.onclick=async()=>{try{await navigator.clipboard.writeText(message);copyCode.textContent='Copied'}catch{inviteResult.querySelector('input').select()}}
+ pendingList.textContent='Invitation created. Reopen Team to refresh expiry times.'
+ }catch(e){alert(e.message)}}
+}catch(e){alert(e.message)}}
+const stamp=d=>new Date(d).toLocaleString(localStorage.region||'en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})
+async function historyPanel(){
  try{
  const history=JSON.parse((await api('history')).history)
- box('<h2>Version history</h2><p>Last 20 snapshots before changes. Restore replaces both subscriptions and cloud bills. Team access stays unchanged.</p>'+ (history.length?history.map(h=>'<hr><b style="font-size:16px">Version '+h.rev+' · '+h.apps+' apps · '+h.charges+' charges</b><p>Before '+esc(h.operation)+' by '+esc(h.actor)+' · '+new Date(h.at).toLocaleString()+'</p><button data-rev="'+h.rev+'">Restore version '+h.rev+'</button>').join(''):'<p>No saved changes yet.</p>'))
- account.querySelectorAll('[data-rev]').forEach(button=>button.onclick=async()=>{if(confirm('Restore both datasets from version '+button.dataset.rev+'?'))try{await api('restore',{version:Number(button.dataset.rev),rev:me.rev});location.reload()}catch(e){alert(e.message)}})
+ box('<h2>Version history</h2><p>Up to 20 snapshots taken before changes. Preview a snapshot before restoring it.</p><input id=historyFilter placeholder="Filter by person, date or change"><div id=snapshots></div>')
+ function drawHistory(){
+ snapshots.innerHTML=history.filter(h=>(h.actor+' '+stamp(h.at)+' '+h.operation).toLowerCase().includes(historyFilter.value.toLowerCase())).map(h=>'<hr><strong>Version '+h.rev+'</strong><p>'+h.apps+' subscriptions · '+h.charges+' cloud charges</p><p>'+esc(h.actor)+' · '+stamp(h.at)+' · '+esc(h.operation)+'</p><button data-preview="'+h.rev+'">Compare with current</button>').join('')||'<p>No matching history</p>'
+ snapshots.querySelectorAll('[data-preview]').forEach(btn=>btn.onclick=async()=>{
+ try{
+ const version=Number(btn.dataset.preview),data=await api('snapshot',{version})
+ const past=JSON.parse(data.items),oldBills=JSON.parse(data.billing)
+ const changes=(before,after)=>{const counts=new Map();for(const r of after){const k=JSON.stringify(r);counts.set(k,(counts.get(k)||0)+1)}return before.filter(r=>{const k=JSON.stringify(r);if(!counts.get(k))return true;counts.set(k,counts.get(k)-1);return false})}
+ const added=changes(past,rows),removed=changes(rows,past)
+ box('<h2>Restore preview · v'+version+'</h2>'+graph([['Current monthly spend',sum(cost)],['Snapshot',past.reduce((n,r)=>n+cost(r),0)]])+
+ '<h3>Rows added or replaced</h3><p>'+ (added.map(r=>esc(r[0])+' · '+money(cost(r))).join(', ')||'None')+'</p><h3>Rows removed or replaced</h3><p>'+(removed.map(r=>esc(r[0])+' · '+money(cost(r))).join(', ')||'None')+'</p>'+
+ '<hr><p>Cloud bills · '+ledger.lines.length+' → '+oldBills.lines.length+' rows. '+changes(oldBills.lines,ledger.lines).length+' incoming, '+changes(ledger.lines,oldBills.lines).length+' outgoing. Budget '+esc(ledger.currency)+' '+ledger.budget+' → '+esc(oldBills.currency)+' '+oldBills.budget+'</p><button id=backup>Download current backup</button><button id=goBack>Back</button><button id=restoreNow>Restore both datasets</button>')
+ if(added.length){
+ const select=document.createElement('select')
+ select.setAttribute('aria-label','Subscription to recover')
+ added.forEach((r,i)=>select.add(new Option(r[0]+' · '+prettyDay(r[4])+' · '+money(cost(r)),i)))
+ const recover=document.createElement('button');recover.textContent='Recover one missing subscription'
+ recover.onclick=async()=>{
+ const r=added[Number(select.value)]
+ if(rows.some(x=>x[0].toLowerCase()===r[0].toLowerCase()))return alert('This app already exists. Review the current subscription before making changes.')
+ if(confirm('Add '+r[0]+' to current subscriptions and leave all other records unchanged?'))try{await commit([...rows,r]);account.close()}catch(e){alert(e.message)}
+ }
+ backup.before(select,recover)
+ }
+ backup.onclick=()=>deliver(new Blob([JSON.stringify({items:rows,billing:ledger},null,2)],{type:'application/json'}),'backup.json')
+ goBack.onclick=historyPanel
+ restoreNow.onclick=async()=>{if(confirm('Replace subscriptions and cloud bills for your entire team with version '+version+'?'))try{await api('restore',{version,rev:me.rev});location.reload()}catch(e){alert(e.message)}}
+ }catch(e){alert(e.message)}
+ })
+ }
+ historyFilter.oninput=drawHistory;drawHistory()
  }catch(e){alert(e.message)}
 }
-peopleList.querySelectorAll('[data-remove]').forEach(el=>el.onclick=async()=>{if(confirm('Remove this member and revoke their sessions?'))try{await api('remove',{id:el.dataset.remove});teamPanel()}catch(e){alert(e.message)}})
-newInvite.onclick=async()=>{try{let r=await api('invite',{role:rolePick.value});inviteResult.innerHTML='<p>Single use · 24 hours. Recipient also needs site access.</p><input readonly onclick="this.select()">';inviteResult.lastChild.value=r.code}catch(e){alert(e.message)}}
-}catch(e){alert(e.message)}}
 const localCommit=commit,localEdit=edit,localRender=render
 render=()=>{localRender();if(me){prefs.org.value=me.title;prefs.org.readOnly=true;document.querySelector("main").dataset.org=me.title;workspace.textContent=me.title+' / '+me.access;mode.textContent=page===3&&experimenting?'Sample billing data':'Cloud workspace';document.querySelector('footer').textContent='Cloud data is shared with your team. Savings depend on contract terms.'}}
 edit=i=>me?.access==='Viewer'?alert('Viewer access is read-only'):localEdit(i)
@@ -68,5 +114,5 @@ busy=true;mode.textContent='Saving…'
 try{let result=await api('save',{items:data,rev:me.rev});me.rev=result.rev;rows=data;search.value='';render()}
 catch(e){mode.textContent='Unsaved';throw e}finally{busy=false}}
 tabs.inert=true;document.querySelector('main').inert=true;identity.disabled=true
-api('me').then(u=>{me=u;ledger=u.billing;experimenting=false;chosen=provider="";rows=u.items;isDemo=false;document.body.classList.add('cloud');if(u.access==='Viewer')document.body.classList.add('viewer');identity.textContent='Team · '+u.label;render()}).catch(e=>{if(e.status!==401)mode.textContent='Cloud offline · Local only'}).finally(()=>{identity.disabled=false;tabs.inert=false;document.querySelector('main').inert=false})
+api('me').then(u=>{me=u;ledger=u.billing;experimenting=false;chosen=provider="";rows=u.items;isDemo=false;document.body.classList.add('cloud');if(u.access==='Viewer')document.body.classList.add('viewer');identity.textContent='Team · '+u.label;render()}).catch(e=>{if(document.documentElement.dataset.hosted){document.querySelector('main').innerHTML='<article><h2>Reconnect your workspace</h2><p>Your session expired or the workspace could not load.</p><a href="/">Reload securely</a></article>';document.querySelector('header').remove()}else if(e.status!==401)mode.textContent='Cloud offline · Local only'}).finally(()=>{document.body.classList.add('loaded');identity.disabled=false;tabs.inert=false;document.querySelector('main').inert=false})
 </script>

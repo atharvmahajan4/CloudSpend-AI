@@ -84,3 +84,13 @@ Keep the hosted installation private. Before granting additional access, verify 
 Apply migrations/003.sql after migration 002. Register the exact HTTPS origin under Authorized JavaScript origins for a Google OAuth Web application. Set GOOGLE_CLIENT_ID on the Worker and redeploy. No Google client secret is used. With this setting, Google verification is required before loading dashboard assets and the old key-only sign-in routes are disabled. Link an existing membership once using its CloudSpend login key, join by invite, or create an isolated workspace. Each Google identity can link to one membership.
 
 Keep outer hosting restrictions until the Google flow is verified. Never remove the client ID while hosting is public, since the unconfigured build retains the private deployment's original key-based login. Run node build.cjs and node google.test.mjs for offline tests using a temporary signing key and simulated responses.
+
+## Workspace update · December 2026
+
+The [hosted dashboard](https://cloudspend-atharv-29.honestbluebell64.chatgpt.site) opens Google sign-in before serving protected workspace assets. Use a separate test workspace for invitation and recovery exercises.
+
+- The spend chart splits active and inactive seats. Estimated savings depend on contract terms. Confirmed amounts, provider budgets, renewal flags, manually supplied FX rates and display settings are browser preferences. These do not update vendor contracts.
+- Reports exports six Excel sheets or an image-based A4 PDF. Cloud preview bills are excluded from workspace reports. The cloud tab can separately export the selected provider. Snapshot JSON is sensitive and should be stored privately.
+- Cost assistant uses local rules and optional browser LanguageModel explanations only where a local model is already available and enabled. Imported totals cannot establish idle resources. Forecasts are historical linear trends.
+- Owners can change viewer/editor roles, draft invitations, inspect snapshot differences and recover a missing app. Calendar files use display alarms, not server-sent email.
+- Test with node dashboard.test.cjs, node finance.test.cjs, node test.cjs, node build.cjs, node google.test.mjs, node auth.test.mjs, node check.mjs, and python -m unittest test_api test_tools.

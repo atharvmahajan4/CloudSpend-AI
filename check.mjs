@@ -26,3 +26,9 @@ role='Owner'
 assert.equal((await call('restore',{version:0,rev:1})).status,200)
 assert.equal((await call('restore',{version:0,rev:0})).status,409)
 assert.equal((await worker.fetch(new Request(origin+'/health'),{})).status,200)
+role='Viewer'
+assert.equal((await call('snapshot',{version:1})).status,403)
+assert.equal((await call('role',{role:'Editor',id:'test'})).status,403)
+role='Owner'
+assert.equal((await call('role',{role:'Owner',id:'test'})).status,403)
+assert.equal((await call('snapshot',{version:999})).status,404)
