@@ -190,7 +190,7 @@ function showDates(){
 }
 function licenseAnswer(query){
  const q=query.toLowerCase(),total=sum(cost),target=q.match(/(\d+(?:\.\d+)?)\s*%/)
- const match=rows.filter(r=>q.includes(r[0].toLowerCase()))
+ const match=rows.filter(r=>(' '+q.replace(/[?!,]/g,' ')+' ').includes(' '+r[0].toLowerCase()+' '))
  const data=match.length?match:rows
  if(!rows.length)return 'Add a subscription first.'
  if(target){
@@ -204,6 +204,23 @@ function licenseAnswer(query){
  return 'Workspace target · '+money(aim)+' / month'+graph([['Current',total],['After review',total-saved]])+'<strong>Potential reduction · '+money(saved)+'</strong>'+graph(plan)+(saved+1e-6<aim?'Shortfall · '+money(aim-saved):'Target covered by this scenario.')+'<p>Largest savings first. Check contract limits before removing seats.</p>'
  }
  if(/renew|expiry|expire|kab/.test(q))return graph(data.filter(r=>r[4]>=date(0)).sort((a,b)=>a[4].localeCompare(b[4])).slice(0,8).map(r=>[prettyDay(r[4])+' · '+r[0],cost(r)]))||'No upcoming renewals.'
+ const diagnosis=/wast|overpay|overspend|money|unnecessary|inefficien|what should|prioriti|where to start|first step|kya kar|kya kr|pehle|phale|barbaad|barbad|bekar|faltu|paisa|paise|why.*(high|much|spend|expens)|reduce|cut costs/.test(q)
+ if(diagnosis){
+  const ranked=data.filter(r=>save(r)>0).sort((a,b)=>save(b)-save(a))
+  const spent=data.reduce((n,r)=>n+cost(r),0)
+  const unused=ranked.reduce((n,r)=>n+save(r),0)
+  const seats=ranked.reduce((n,r)=>n+r[1]-r[2],0)
+  if(!ranked.length)return 'No inactive seats with a positive cost here. Check your plan prices and renewal terms next.'
+  const first=ranked[0]
+  const next=ranked.filter(r=>r[4]>=date(0)).sort((a,b)=>a[4].localeCompare(b[4]))[0]
+  const step=r=>esc(r[0])+' · '+(r[1]-r[2])+' inactive × '+money(r[3])+' = '+money(save(r))+' / month'
+  return '<strong>Where the money goes</strong><p>'+seats+' inactive paid seats account for '+money(unused)+' of '+money(spent)+' per month ('+(100*unused/spent).toFixed(1)+'%). Usage counts alone cannot explain why seats are idle.</p>'+
+   graph([['Active seats',spent-unused],['Inactive seats',unused]])+
+   '<strong>Review '+esc(first[0])+' first</strong><p>'+step(first)+'. This is the biggest potential saving. Confirm who still needs access and check when your contract allows seat reductions.</p>'+
+   (next&&next!==first?'<p>Earliest renewal with unused seats · '+esc(next[0])+' on '+prettyDay(next[4])+'. Check the notice deadline now.</p>':'')+
+   '<strong>Potential monthly savings by app</strong>'+graph(ranked.slice(0,8).map(r=>[r[0],save(r)]))+
+   '<p>Up to '+money(unused*12)+' per year if all unused paid seats can be removed for 12 months.</p>'
+ }
  const savings=/sav|bach|waste|unused|inactive/.test(q)
  if(!match.length&&!savings&&!/cost|spend|kharch|expens|bill|compare/.test(q))return 'Try “Save 20%”, “Monthly spend” or “Next renewals”.'
  const f=savings?save:cost

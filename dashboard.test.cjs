@@ -8,3 +8,8 @@ for(const expected of ['₹44,800','₹44,900','₹1,79,100','34 inactive seats'
 assert.ok(licenseAnswer('Save 80%').includes('Shortfall'))
 assert.ok(licenseAnswer('savings').includes('₹94,000'))
 if(process.argv[2])workbook([['Summary',[['Name','Amount'],['A & B',123]]],['Detail',[['=1+1']]]]).arrayBuffer().then(b=>fs.writeFileSync(process.argv[2],Buffer.from(b)))
+for(const query of ['Why is my company wasting so much money and what should I do first?', 'paise barbad ho rahe hain pehle kya karu']){
+ const answer=licenseAnswer(query)
+ for(const word of ['160 inactive','₹94,000','42.0%','Review Zoom first','₹24,500','₹11,28,000'])assert.ok(answer.includes(word))
+}
+assert.ok(licenseAnswer('Why am I wasting money on Slack?').includes('Review Slack first'))
