@@ -25,8 +25,15 @@ async function done({credential}){
  location.replace('/')
  }catch(e){msg.textContent=e.message}
 }
-function loadGoogle(){
- google.accounts.id.initialize({client_id:'CLIENT_ID_HERE',nonce:'LOGIN_NONCE_HERE',callback:done,auto_select:false})
+async function loadGoogle(){
+ const nonce='LOGIN_NONCE_HERE'
+ try{
+ const res=await fetch('/google-check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nonce})})
+ const result=await res.json()
+ if(!result.ok){msg.textContent=result.error;return}
+ }catch{msg.textContent='Unable to contact CloudSpend. Reload this tab.';return}
+
+ google.accounts.id.initialize({client_id:'CLIENT_ID_HERE',nonce,callback:done,auto_select:false})
  google.accounts.id.renderButton(document.getElementById('googleBtn'),{theme:'outline',size:'large',text:'continue_with',width:260})
 }
 </script>

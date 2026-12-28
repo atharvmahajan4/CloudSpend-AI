@@ -17,7 +17,7 @@ const getSession=async()=>hash(req.headers.get('Cookie')?.match(/(?:^|; )__Host-
 if(client){
  if(p==='/'||p==='/finance.js'||p==='/desk.js'||p==='/ui.css'){
   const signed=req.headers.get('Cookie')?.includes('__Host-cs=')&&await sql('SELECT person FROM sessions WHERE token=$1 AND google_login AND expires>now()',await getSession())
-  if(!signed)return p==='/'?googlePage(client):out({error:'Sign in with Google'},401)
+  if(!signed)return p==='/'?googlePage(client,req):out({error:'Sign in with Google'},401)
  }else if(['/signup','/join','/login','/recover','/backup-key'].includes(p))return out({error:'Use Google sign-in'},403)
 }
 if(p==='/finance.js'||p==='/desk.js')return new Response(p==='/finance.js'?finance:deskJS,{headers:{'Content-Type':'text/javascript;charset=utf-8','Cache-Control':'no-store'}})
@@ -44,6 +44,7 @@ let b
 try{b=JSON.parse(body)}catch{return out({error:'Expected JSON'},400)}
 if(!b||typeof b!=='object'||Array.isArray(b))return out({error:'Expected object'},400)
 const sid=await hash(req.headers.get('Cookie')?.match(/(?:^|; )__Host-cs=([^;]+)/)?.[1]||'')
+if(p==='/google-check'&&client)return preflight(req,b)
 if(p==='/logout'){await sql('DELETE FROM sessions WHERE token=$1',sid);return out({},200,'gone')}
 if(p==='/google'&&!client)return out({error:'Google sign-in disabled'},404)
 if(['/signup','/join','/login','/recover','/google'].includes(p)){

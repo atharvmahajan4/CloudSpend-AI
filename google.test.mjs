@@ -37,3 +37,6 @@ for(const mode of ['login','link','new','join']){
  assert.equal(r.status,200)
  assert.match(r.headers.get('set-cookie'),/__Host-cs=/)
 }
+assert.equal((await post('/google-check',{nonce:nonce.split('=')[1]})).status,200)
+assert.equal((await post('/google-check',{nonce:'wrong'})).status,401)
+assert.equal((await post('/google-check',{nonce:'wrong'},'')).status,401)
