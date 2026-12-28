@@ -1,2 +1,9 @@
 __pycache__/
-.env\n.env.*\n.dev.vars*\n.venv/\n.openai/\ndist/server/\n
+.env
+.env.*
+.dev.vars*
+.venv/
+aws-bills.csv
+invoice-review.csv
+*.pdf
+.openai/\ndist/server/\n

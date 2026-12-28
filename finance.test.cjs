@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const {readBills,analyzeBills}=new Function(fs.readFileSync('dist/finance.js','utf8')+';return {readBills,analyzeBills}')()
+const csv='month,provider,service,cost\n2026-01,AWS,EC2,100\n2026-02,AWS,EC2,150\n2026-03,AWS,EC2,200'
+let {lines}=readBills(csv,'USD')
+assert.equal(analyzeBills(lines).forecast,250)
+assert.equal(analyzeBills(lines).spikes.length,1)
+assert.equal(analyzeBills([lines[0],lines[2]]).change,null)
+assert.equal(analyzeBills([]).forecast,null)
+assert.throws(()=>readBills(csv+'\n2026-01,AWS,EC2,100','USD'))
+assert.throws(()=>readBills(csv.replace('EC2','=ABC'),'USD'))
+assert.throws(()=>readBills(csv.replace('2026-01','2026-13'),'USD'))
+assert.equal(analyzeBills([...lines,['2026-03','AWS','Credit',-10]]).values.at(-1),190)

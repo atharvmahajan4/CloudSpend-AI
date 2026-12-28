@@ -36,7 +36,7 @@ peopleList.querySelectorAll('[data-remove]').forEach(el=>el.onclick=async()=>{if
 newInvite.onclick=async()=>{try{let r=await api('invite',{role:rolePick.value});inviteResult.innerHTML='<p>Single use · 24 hours. Recipient also needs site access.</p><input readonly onclick="this.select()">';inviteResult.lastChild.value=r.code}catch(e){alert(e.message)}}
 }catch(e){alert(e.message)}}
 const localCommit=commit,localEdit=edit,localRender=render
-render=()=>{localRender();if(me){workspace.textContent=me.title+' / '+me.access;mode.textContent='Cloud workspace';document.querySelector('footer').textContent='Cloud data is shared with your team. Savings depend on contract terms.'}}
+render=()=>{localRender();if(me){workspace.textContent=me.title+' / '+me.access;mode.textContent=page===3&&experimenting?'Sample billing data':'Cloud workspace';document.querySelector('footer').textContent='Cloud data is shared with your team. Savings depend on contract terms.'}}
 edit=i=>me?.access==='Viewer'?alert('Viewer access is read-only'):localEdit(i)
 commit=async(data,s=false)=>{
 if(!me)return localCommit(data,s)
@@ -44,6 +44,6 @@ if(busy)return alert('Saving. Retry in a moment.')
 busy=true;mode.textContent='Saving…'
 try{let result=await api('save',{items:data,rev:me.rev});me.rev=result.rev;rows=data;search.value='';render()}
 catch(e){mode.textContent='Unsaved';alert(e.message)}finally{busy=false}}
-document.querySelector('main').inert=true;identity.disabled=true
-api('me').then(u=>{me=u;rows=u.items;isDemo=false;document.body.classList.add('cloud');if(u.access==='Viewer')document.body.classList.add('viewer');identity.textContent='Team · '+u.label;render()}).catch(e=>{if(e.status!==401)mode.textContent='Cloud offline · Local only'}).finally(()=>{identity.disabled=false;document.querySelector('main').inert=false})
+tabs.inert=true;document.querySelector('main').inert=true;identity.disabled=true
+api('me').then(u=>{me=u;ledger=u.billing;experimenting=false;chosen=provider="";rows=u.items;isDemo=false;document.body.classList.add('cloud');if(u.access==='Viewer')document.body.classList.add('viewer');identity.textContent='Team · '+u.label;render()}).catch(e=>{if(e.status!==401)mode.textContent='Cloud offline · Local only'}).finally(()=>{identity.disabled=false;tabs.inert=false;document.querySelector('main').inert=false})
 </script>

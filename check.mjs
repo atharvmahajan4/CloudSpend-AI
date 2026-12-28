@@ -15,3 +15,8 @@ assert.equal((await call('save',{items:[['App',2,3,100,'2027-01-01']],rev:1})).s
 assert.equal((await call('save',{items:[['App',2,1,100,'2027-01-01']],rev:1})).status,200)
 assert.equal((await call('team')).status,403)
 assert.equal((await call('me',{},'https://other.example')).status,403)
+const billing={currency:'USD',budget:900,lines:[['2026-05','AWS','EC2',85]]}
+assert.equal((await call('billing',{rev:1,billing})).status,200)
+assert.equal((await call('billing',{rev:1,billing:{...billing,currency:'X'}})).status,400)
+role='Viewer'
+assert.equal((await call('billing',{rev:1,billing})).status,403)
