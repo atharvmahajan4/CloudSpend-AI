@@ -78,3 +78,9 @@ The worker tests simulate the Neon HTTP response. The SQL integration test in db
 ## Deployment limits
 
 Keep the hosted installation private. Before granting additional access, verify end-to-end login and logout behind the hosting gate, test a disposable workspace, confirm backup retention and run the CI jobs. The private hosting gate and team invite are separate. Generated keys are the only application sign-in method. There is no Google OAuth or second factor. Cloud resource shutdown and automated remediation are intentionally disabled. The integrations use simulated provider responses in tests.
+
+## Optional Google sign-in gate
+
+Apply migrations/003.sql after migration 002. Register the exact HTTPS origin under Authorized JavaScript origins for a Google OAuth Web application. Set GOOGLE_CLIENT_ID on the Worker and redeploy. No Google client secret is used. With this setting, Google verification is required before loading dashboard assets and the old key-only sign-in routes are disabled. Link an existing membership once using its CloudSpend login key, join by invite, or create an isolated workspace. Each Google identity can link to one membership.
+
+Keep outer hosting restrictions until the Google flow is verified. Never remove the client ID while hosting is public, since the unconfigured build retains the private deployment's original key-based login. Run node build.cjs and node google.test.mjs for offline tests using a temporary signing key and simulated responses.

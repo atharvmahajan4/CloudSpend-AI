@@ -5,16 +5,26 @@ const out=(x,status=200,cookie='')=>Response.json(x,{status,headers:{'Cache-Cont
 export default {async fetch(req,env){
 const url=new URL(req.url),p=url.pathname
 if(p==='/health'&&req.method==='GET')return out({service:'cloudspend',status:'ok'})
-if(p==='/finance.js'||p==='/desk.js')return new Response(p==='/finance.js'?finance:deskJS,{headers:{'Content-Type':'text/javascript;charset=utf-8','Cache-Control':'no-store'}})
-if(p==='/'||p==='/ui.css')return new Response(p==='/'?html:css,{headers:{'Content-Type':p==='/'?'text/html;charset=utf-8':'text/css','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()', 'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self'" ,'Cache-Control':'no-store'}})
-if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')!=='application/json')return out({error:'Invalid request'},403)
+const client=env.GOOGLE_CLIENT_ID
+if(client&&!/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(client))return out({error:'Google configuration error'},503)
 try{
 const sql=async(query,...params)=>{
 const conn=env.DATABASE_URL
 const res=await fetch('https://'+new URL(conn).hostname+'/sql',{signal:AbortSignal.timeout(12000),method:'POST',headers:{'Neon-Connection-String':conn,'Content-Type':'application/json','Neon-Raw-Text-Output':'true','Neon-Array-Mode':'false'},body:JSON.stringify({query,params})})
 if(!res.ok)throw Error('db')
 return (await res.json()).rows[0]}
-const max=['/save','/billing'].includes(p)?1500000:4096
+const getSession=async()=>hash(req.headers.get('Cookie')?.match(/(?:^|; )__Host-cs=([^;]+)/)?.[1]||'')
+if(client){
+ if(p==='/'||p==='/finance.js'||p==='/desk.js'||p==='/ui.css'){
+  const signed=req.headers.get('Cookie')?.includes('__Host-cs=')&&await sql('SELECT person FROM sessions WHERE token=$1 AND google_login AND expires>now()',await getSession())
+  if(!signed)return p==='/'?googlePage(client):out({error:'Sign in with Google'},401)
+ }else if(['/signup','/join','/login','/recover','/backup-key'].includes(p))return out({error:'Use Google sign-in'},403)
+}
+if(p==='/finance.js'||p==='/desk.js')return new Response(p==='/finance.js'?finance:deskJS,{headers:{'Content-Type':'text/javascript;charset=utf-8','Cache-Control':'no-store'}})
+if(p==='/'||p==='/ui.css')return new Response(p==='/'?html:css,{headers:{'Content-Type':p==='/'?'text/html;charset=utf-8':'text/css','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()', 'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'self'" ,'Cache-Control':'no-store'}})
+if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')!=='application/json')return out({error:'Invalid request'},403)
+
+const max=['/save','/billing'].includes(p)?1500000:p==='/google'?12000:4096
 if(Number(req.headers.get('Content-Length'))>max)return out({error:'Payload too large'},413)
 let body=''
 const reader=req.body?.getReader(),decoder=new TextDecoder()
@@ -35,7 +45,8 @@ try{b=JSON.parse(body)}catch{return out({error:'Expected JSON'},400)}
 if(!b||typeof b!=='object'||Array.isArray(b))return out({error:'Expected object'},400)
 const sid=await hash(req.headers.get('Cookie')?.match(/(?:^|; )__Host-cs=([^;]+)/)?.[1]||'')
 if(p==='/logout'){await sql('DELETE FROM sessions WHERE token=$1',sid);return out({},200,'gone')}
-if(['/signup','/join','/login','/recover'].includes(p)){
+if(p==='/google'&&!client)return out({error:'Google sign-in disabled'},404)
+if(['/signup','/join','/login','/recover','/google'].includes(p)){
  const name=String(b.name||'').trim(),org=String(b.org||'').trim()
  const fresh=p==='/signup'||p==='/join'
  if(fresh&&(!name||name.length>50))return out({error:'Enter your name'},400)
@@ -47,6 +58,7 @@ if(['/signup','/join','/login','/recover'].includes(p)){
    ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN login_limits.until_at<now() THEN 1 ELSE login_limits.hits+1 END,
    until_at=CASE WHEN login_limits.until_at<now() THEN now()+interval '10 minutes' ELSE login_limits.until_at END RETURNING hits`,bucket)
  if(+rate.hits>20)return out({error:'Too many attempts. Try again in 10 minutes.'},429)
+ if(p==='/google')return await googleAuth(req,b,sql,client)
  const secret=key(),recovery=key(),token=key()
  const args=[await hash(token),await hash(String(b.code||'').trim())]
  let op='SELECT id FROM members WHERE secret=$2'
@@ -71,9 +83,9 @@ if(['/signup','/join','/login','/recover'].includes(p)){
  return out(p==='/login'?{}:{secret,recovery},200,token)
 }
 if(!req.headers.get('Cookie')?.includes('__Host-cs='))return out({error:'Please sign in'},401)
-const u=await sql('SELECT m.id,m.team,m.label,m.access,t.title,t.rev,t.items,t.billing FROM sessions s JOIN members m ON s.person=m.id JOIN teams t ON t.id=m.team WHERE s.token=$1 AND expires>now()',sid)
-if(!u)return out({error:'Please sign in again'},401)
-if(p==='/me')return out({...u,billing:typeof u.billing==='string'?JSON.parse(u.billing):u.billing,items:typeof u.items==='string'?JSON.parse(u.items):u.items})
+const u=await sql('SELECT m.id,m.team,m.label,m.access,t.title,t.rev,t.items,t.billing,s.google_login FROM sessions s JOIN members m ON s.person=m.id JOIN teams t ON t.id=m.team WHERE s.token=$1 AND expires>now()',sid)
+if(!u||(client&&![true,'t','true'].includes(u.google_login)))return out({error:'Please sign in again'},401)
+if(p==='/me')return out({...u,googleMode:!!client,billing:typeof u.billing==='string'?JSON.parse(u.billing):u.billing,items:typeof u.items==='string'?JSON.parse(u.items):u.items})
 if(p==='/backup-key'){
  const backup=key()
  const r=await sql('UPDATE members SET recovery_hash=$1 WHERE id=$2 AND secret=$3 RETURNING id',await hash(backup),u.id,await hash(String(b.code||'').trim()))

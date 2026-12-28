@@ -37,6 +37,7 @@ identity.onclick=()=>me?teamPanel():auth()
 async function teamPanel(){
 box('<h2>'+esc(me.title)+'</h2><p>'+esc(me.label)+' · '+me.access+'</p><div id=peopleList></div><button onclick="api(\'logout\').then(()=>location.reload()).catch(e=>alert(e.message))">Sign out</button>')
 peopleList.insertAdjacentHTML('beforebegin','<button id=rotate>Replace recovery key</button><button id=revoke>Sign out everywhere</button>')
+if(me.googleMode)rotate.hidden=true;
 rotate.onclick=()=>{
  box('<h2>Replace recovery key</h2><p>This invalidates the previous recovery key.</p><label>Current login key<input type=password autocomplete=off id=verifyKey></label><button id=issueBackup>Generate new key</button>')
  issueBackup.onclick=async()=>{try{let r=await api('backup-key',{code:verifyKey.value});box('<h2>Save this recovery key</h2><input id=backupKey readonly onclick="this.select()">');backupKey.value=r.backup}catch(e){alert(e.message)}}
