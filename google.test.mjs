@@ -40,3 +40,10 @@ for(const mode of ['login','link','new','join']){
 assert.equal((await post('/google-check',{nonce:nonce.split('=')[1]})).status,200)
 assert.equal((await post('/google-check',{nonce:'wrong'})).status,401)
 assert.equal((await post('/google-check',{nonce:'wrong'},'')).status,401)
+const reset=await post('/google-check',{restart:true,nonce:'ignored'},'')
+const fresh=(await reset.json()).nonce
+const header=reset.headers.get('set-cookie')
+assert.match(fresh,/^[a-f0-9-]{72}$/)
+assert(header.includes('HttpOnly')&&header.includes('Secure')&&header.includes('SameSite=Strict'))
+assert.equal((await post('/google-check',{nonce:fresh},header.split(';')[0])).status,200)
+assert.equal((await post('/google-check',{nonce:fresh},'')).status,401)

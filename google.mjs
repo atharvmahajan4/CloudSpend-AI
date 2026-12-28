@@ -45,7 +45,17 @@ function googleFailure(err){
  return out({error:message+' ['+stage+']'},401)
 }
 function readNonce(req){return req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-google=([^;]+)/)?.[1]}
+const signInCookie=nonce=>'__Host-google='+nonce+'; Path=/; Max-Age=600; Secure; SameSite=Strict; HttpOnly'
 async function preflight(req,b){
+ // A direct navigation may not have stored the initial cookie. Issue a
+ // server-generated challenge on a same-origin POST and verify on the next request.
+ if(b.restart===true){
+  const existing=readNonce(req)
+  const nonce=/^[a-f0-9-]{72}$/.test(existing||'')?existing:key()
+  const response=out({nonce})
+  response.headers.set('Set-Cookie',signInCookie(nonce))
+  return response
+ }
  try{
  if(!readNonce(req)||!b.nonce)reject('COOKIE')
  if(readNonce(req)!==b.nonce)reject('NONCE')
@@ -60,7 +70,7 @@ function googlePage(client,req){
  return new Response(loginHtml.replace('CLIENT_ID_HERE',client).replace('LOGIN_NONCE_HERE',nonce),{headers:{
  'Content-Type':'text/html;charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'strict-origin-when-cross-origin',
  'Cross-Origin-Opener-Policy':'same-origin-allow-popups','X-Frame-Options':'DENY',
- 'Set-Cookie':'__Host-google='+nonce+'; Path=/; Max-Age=600; Secure; SameSite=Strict; HttpOnly',
+ 'Set-Cookie':signInCookie(nonce),
  'Content-Security-Policy':"default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/; style-src 'unsafe-inline' https://accounts.google.com/gsi/style; frame-ancestors 'none'; base-uri 'none'"} })
 }
 async function googleAuth(req,b,sql,client){

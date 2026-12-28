@@ -6,7 +6,7 @@ body{background:repeating-radial-gradient(ellipse at 0 110%,transparent 0 28px,#
 <main><b>CloudSpend <span>AI</span></b><h1 id="heading">Welcome back</h1><p id="guide">Sign in with the Google account you used before. Your workspace will open automatically.</p>
 <label id="extra" hidden><strong id="prompt"></strong><input id="entry" autocomplete="off"></label>
 <div id="googleBtn"></div><p id="loading" role="status">Loading Google sign-in…</p>
-<button id="retry" hidden onclick="location.reload()">Retry Google sign-in</button><p role="status" id="msg"></p><button id="back" hidden onclick="choose('login')">← Back to Google sign-in</button>
+<p id="cookieHelp" hidden>Open <a href="/" target="_blank" rel="noopener" style="color:#c8f560">CloudSpend in a new browser tab</a>. If necessary, allow this site to save data in your browser settings, then retry.</p><button id="retry" hidden onclick="location.reload()">Retry Google sign-in</button><p role="status" id="msg"></p><button id="back" hidden onclick="choose('login')">← Back to Google sign-in</button>
 <div id="options"><hr><small>First time here?</small>
 <button onclick="choose('new')">Create a new workspace</button>
 <button onclick="choose('join')">Accept a team invitation</button>
@@ -43,13 +43,25 @@ async function done({credential}){
  }catch(e){msg.textContent=e.message}
 }
 async function loadGoogle(){
- const nonce='LOGIN_NONCE_HERE'
+ let nonce='LOGIN_NONCE_HERE'
  try{
- const res=await fetch('/google-check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nonce})})
- const result=await res.json()
- if(!result.ok){failed(result.error);return}
- 
-
+ const check=async body=>{
+  const response=await fetch('/google-check',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+  return response.json()
+ }
+ let result=await check({nonce})
+ const missing=r=>/\[(COOKIE|NONCE)\]$/.test(r.error||'')
+ if(!result.ok&&missing(result)){
+  loading.textContent='Restoring your sign-in session…'
+  const fresh=await check({restart:true})
+  if(!fresh.nonce)throw Error()
+  nonce=fresh.nonce
+  result=await check({nonce})
+ }
+ if(!result.ok){
+  document.getElementById('cookieHelp').hidden=!missing(result)
+  failed(result.error);return
+ }
  google.accounts.id.initialize({client_id:'CLIENT_ID_HERE',nonce,callback:done,auto_select:false})
  google.accounts.id.renderButton(document.getElementById('googleBtn'),{theme:'outline',size:'large',text:'continue_with',width:260})
  const frame=document.querySelector('#googleBtn iframe')
