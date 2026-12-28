@@ -94,3 +94,25 @@ The [hosted dashboard](https://cloudspend-atharv-29.honestbluebell64.chatgpt.sit
 - Cost assistant uses local rules and optional browser LanguageModel explanations only where a local model is already available and enabled. Imported totals cannot establish idle resources. Forecasts are historical linear trends.
 - Owners can change viewer/editor roles, draft invitations, inspect snapshot differences and recover a missing app. Calendar files use display alarms, not server-sent email.
 - Test with node dashboard.test.cjs, node finance.test.cjs, node test.cjs, node build.cjs, node google.test.mjs, node auth.test.mjs, node check.mjs, and python -m unittest test_api test_tools.
+
+## Connection setup
+
+For self-hosting apply migrations/004.sql after 003. The hosted installation already has this table. Settings → Connections is available to workspace owners. Use one runner per OS user and workspace. Store secrets in a private environment or a secret manager, never in this repository. Do not paste codes into chat.
+
+### Billing
+1. On your own machine, authenticate the relevant cloud CLI and configure the read-only billing source listed above. Only the runner uses cloud account credentials.
+2. Generate the billing token and set CLOUDSPEND_BILLING_TOKEN on the runner. It expires after 30 days. Revoke or rotate it under Connections.
+3. After reviewing cloud query costs, run `python connector.py --providers AWS --accept-query-costs`. Choose AWS, Azure or GCP, or list providers together if their currency matches. Run monthly after finalization using your scheduler. Each batch replaces only the pending preview.
+4. In Connections open Review import. Applying replaces matching provider months and preserves other months. Reapplying the same batch replaces those months again. Download a backup before importing.
+
+### Reminder emails
+Create an alerts token and set CLOUDSPEND_ALERTS_TOKEN on a private runner. Run `python connector.py --alerts` to preview. For delivery configure SMTP_HOST, SMTP_USER, SMTP_PASSWORD and ALERT_RECIPIENT. Use a verified sender with SMTP over TLS on port 465. The recipient will receive subscription names, dates and latest budget amounts. Review the recipient and authorize sending before enabling --send.
+
+Use `python connector.py --alerts --send` as a daily scheduled command (Windows Task Scheduler or cron). The runner uses the machine's local date. A single digest is sent on renewal days and 30/15/7/1 days before, or when the latest imported spend reaches 80% of budget. It may repeat a budget warning on subsequent days until a newer bill is imported. The runner needs network access and its environment at run time. Rotate tokens within 30 days. There is no mail service running in the browser.
+
+### Cloud assistant and currency
+The owner can configure the hosted worker with AI_TEAM_ID from Connections, NEON_AI_GATEWAY_TOKEN as a secret, and NEON_AI_MODEL using an enabled chat model on the configured Neon branch. Forks must update the branch URL in worker.mjs. Model inference uses credits. The optional checkbox shares the submitted question and up to 2,400 characters from the rendered evidence with the gateway. All signed-in members of the configured team share a 25-request allowance per 24 hours. Local analysis remains available independently.
+
+Cloud costs → Currency comparison → Fetch latest rate requests a dated Frankfurter reference rate. Rates are cached for up to one hour and are not streaming quotes. Only currency codes are requested. Historical bars are compared at this one reference rate. Exports preserve the original currency.
+
+For continuous monitoring on an always-on private host, run `python connector.py --alerts --send --watch`. This checks hourly with a local once-per-day delivery marker. Stop with Ctrl+C.

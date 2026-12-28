@@ -91,3 +91,4 @@ body{font-size:16px}p,small,footer,th,td,.line,button,.grid:not(.charts)>article
 #editor details label{display:flex;align-items:center;justify-content:space-between;margin:10px 0}summary{cursor:pointer;font-size:14px}#editor details{margin-bottom:16px}#editor label{font-size:14px}
 #desk .warning{color:#bf422e}html.dark #desk .warning{color:#ff937e}#converted{margin-top:12px}
 @media(max-width:760px){#licenses td:nth-child(6){flex-wrap:wrap}#licenses td small{margin-left:5px}}
+#links a{color:var(--accent)}#links article{margin:12px 0}#links button{margin:4px}#links p{overflow-wrap:anywhere}

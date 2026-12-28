@@ -85,6 +85,11 @@ function askCosts(){
  <button id=saveAnswer>Download analysis PDF</button><label id=onDevice hidden><input type=checkbox style="width:auto;display:inline" id=explainAI> Add an on-device AI explanation</label>`
  const log=el('answer'),field=el('typed'),opts=el('onDevice'),toggle=el('explainAI')
  let context='',lastQuery='',thread=null
+ const cloudToggle=document.createElement('input')
+ if(cloudUser()?.cloudAI){
+ const label=document.createElement('label');cloudToggle.type='checkbox';cloudToggle.style.cssText='width:auto;display:inline'
+ label.append(cloudToggle,' Explain with cloud AI · sends your question and displayed figures to Neon. Uses team credits.');modal.append(label)
+ }
  if(globalThis.LanguageModel?.availability)LanguageModel.availability().then(s=>{opts.hidden=s!=='available'}).catch(()=>{})
  modal.addEventListener('close',()=>thread?.destroy(),{once:true})
  const choices=['Where is money wasted?','Save 20%','Next renewals','Cloud changes','Cloud budget']
@@ -124,6 +129,12 @@ function askCosts(){
  const bubble=document.createElement('div'),result=document.createElement('div')
  bubble.className='questionBubble';bubble.textContent=q;result.innerHTML=output;log.append(bubble,result);log.scrollTop=bubble.offsetTop-log.firstElementChild.offsetTop
  field.value=''
+ if(cloudToggle.checked){
+ const note=document.createElement('p'),evidence=result.innerText.slice(0,2400)
+ note.textContent='Generating explanation…';result.append(note)
+ try{note.textContent='Cloud AI · '+(await api('assistant',{query:q,evidence})).answer}catch(e){note.textContent=e.message}
+ return
+ }
  if(!toggle.checked||opts.hidden)return
  const note=document.createElement('p');note.textContent='Generating local explanation…';const evidence=result.innerText;result.append(note)
  try{
@@ -439,6 +450,7 @@ function openPrefs(){
  }
  org.value=cloudUser()?.title||localStorage.org||'My workspace'
  prefs.days.value=days;appearance.value=localStorage.dark||'false';region.value=localStorage.region||'en-IN'
+ if(cloudUser()?.access==='Owner'&&!el('connectionsBtn'))prefs.querySelector('button').insertAdjacentHTML('beforebegin','<button type=button id=connectionsBtn onclick="integrationsPanel()">Connections · Cloud, AI & email</button>')
  settings.showModal()
 }
 function projectSavings(v){
@@ -524,13 +536,82 @@ function currencyPanel(){
  if(!a.latest)return
  const key='rate-'+b.currency,stored=prefsData()[key]
  const currencies=['INR','USD','EUR','GBP'].filter(c=>c!==b.currency)
- desk.insertAdjacentHTML('beforeend','<section><h2>Currency comparison</h2><p>Manual reference rate · original bills and exports stay in '+b.currency+'.</p><form class=row id=exchange><label>1 '+b.currency+' = <input id=fxRate type=number step=any min=0.00000001 max=1000000 required placeholder="Enter rate"></label><select aria-label="Display currency" id=fxUnit>'+currencies.map(c=>'<option>'+c+'</option>').join('')+'</select><button>Compare</button></form><div id=converted></div></section>')
+ desk.insertAdjacentHTML('beforeend','<section><h2>Currency comparison</h2><p>Latest published or manual rate · original bills and exports stay in '+b.currency+'.</p><form class=row id=exchange><label>1 '+b.currency+' = <input id=fxRate type=number step=any min=0.00000001 max=1000000 required placeholder="Enter rate"></label><select aria-label="Display currency" id=fxUnit>'+currencies.map(c=>'<option>'+c+'</option>').join('')+'</select><button>Compare</button></form><div id=converted></div></section>')
  function paint(r){
  const fmt=v=>new Intl.NumberFormat('en-IN',{style:'currency',currency:r.unit}).format(v*r.rate)
- el('converted').innerHTML='<p>Your rate · '+prettyDay(r.day)+'</p>'+graph(a.months.slice(-spanMonths).map((m,i)=>[monthLabel(m),a.values.slice(-spanMonths)[i]]),fmt)
+ el('converted').innerHTML='<p>'+(r.source==='Frankfurter'?'Frankfurter':'Manual rate')+' · '+prettyDay(r.day)+'</p>'+graph(a.months.slice(-spanMonths).map((m,i)=>[monthLabel(m),a.values.slice(-spanMonths)[i]]),fmt)
  }
  if(stored&&currencies.includes(stored.unit)&&Number.isFinite(stored.rate)&&/^\d{4}-\d\d-\d\d$/.test(stored.day)){fxRate.value=stored.rate;fxUnit.value=stored.unit;paint(stored)}
+ if(cloudUser()){
+ const btn=document.createElement('button'),status=document.createElement('p');btn.type='button';btn.textContent='Fetch latest rate'
+ el('exchange').append(btn);el('exchange').after(status)
+ btn.onclick=async()=>{
+ const unit=fxUnit.value;btn.disabled=true
+ try{
+ const response=await fetch('/rates?base='+b.currency+'&quote='+unit)
+ const r=await response.json()
+ if(!response.ok)throw Error(r.error)
+ if(!btn.isConnected||unit!==fxUnit.value)return
+ fxRate.value=r.rate;savePref(key,r);paint(r);status.textContent='Reference rate only. Source date shown below.'
+ }catch(e){status.textContent=e.message}finally{btn.disabled=false}
+ }
+ }
  el('exchange').onsubmit=e=>{e.preventDefault();const r={rate:Number(fxRate.value),unit:fxUnit.value,day:date(0)};savePref(key,r);paint(r)}
 }
 
 function renewKey(r){return JSON.stringify(['renew',r[0],r[4]])}
+async function integrationsPanel(){
+ const user=cloudUser()
+ if(!user||user.access!=='Owner')return
+ settings.close()
+ billDialog.innerHTML='<h2>Connections</h2><p id=connectionStatus>Checking…</p><div id=links></div><button onclick="billDialog.close()">Close</button>'
+ if(!billDialog.open)billDialog.showModal()
+ const status=el('connectionStatus'),links=el('links')
+ try{
+ const result=await api('connections')
+ status.textContent='Cloud AI · '+(user.cloudAI?'Configured. Enable per conversation.':'Not configured. Local analysis available.')
+ links.innerHTML='<p>Workspace ID · '+esc(user.team)+'</p><p>Run the <a target="_blank" rel="noopener" href="https://github.com/atharvmahajan4/CloudSpend-AI#connection-setup">private connector</a> on your computer or server. Keep tokens private.</p>'
+ for(const purpose of ['billing','alerts']){
+ const active=result.list.find(x=>x.purpose===purpose)
+ const card=document.createElement('article')
+ card.innerHTML='<h2>'+(purpose==='billing'?'AWS · Azure · Google Cloud':'Email alerts')+'</h2><p>'+(purpose==='billing'?'Submit monthly totals for review. No direct changes to your bills.':'Read subscription names, renewal dates and the latest cloud budget summary for your email digest.')+'</p><p>'+(active?'Token expires '+stamp(active.expires):'No active token')+'</p><button class=blue>'+(active?'Rotate':'Create')+' 30-day token</button>'
+ links.append(card)
+ card.querySelector('button').onclick=async()=>{
+ if(!confirm('Create a private '+purpose+' token? This replaces any previous token of this type.'))return
+ try{
+ const {token}=await api('connection',{purpose,action:'create'})
+ card.innerHTML='<p>Copy once into your private runner environment as CLOUDSPEND_'+purpose.toUpperCase()+'_TOKEN. Do not share in screenshots or chat.</p><input type=password readonly aria-label="Private connection token"><button>Copy token</button><button>Done</button>'
+ card.querySelector('input').value=token
+ const buttons=card.querySelectorAll('button')
+ buttons[0].onclick=async()=>{try{await navigator.clipboard.writeText(token);buttons[0].textContent='Copied'}catch{card.querySelector('input').select()}}
+ buttons[1].onclick=integrationsPanel
+ }catch(e){status.textContent=e.message}
+ }
+ if(active){
+ const revoke=document.createElement('button');revoke.textContent='Revoke'
+ revoke.onclick=async()=>{if(confirm('Revoke this token and discard pending uploads?'))try{await api('connection',{purpose,action:'revoke'});integrationsPanel()}catch(e){status.textContent=e.message}}
+ card.append(revoke)
+ if(active.ready){
+ const btn=document.createElement('button');btn.textContent='Review import · '+stamp(active.updated)
+ btn.onclick=async()=>{try{
+ const data=cleanBilling((await api('staged')).data)
+ const next=combineBills(ledger,data)
+ const a=analyzeBills(data.lines)
+ const info=document.createElement('p')
+ info.textContent=data.lines.length+' lines · '+[...new Set(data.lines.map(r=>r[1]))].join(', ')+' · '+data.currency+' · '+a.months[0]+' to '+a.latest
+ const apply=document.createElement('button');apply.textContent='Apply reviewed import'
+ apply.onclick=async()=>{if(!confirm('Replace matching provider months with these reviewed amounts?'))return
+ try{await storeBills(next);billDialog.close();page=3;render()}catch(e){status.textContent=e.message}}
+ card.append(info);card.insertAdjacentHTML('beforeend',graph(a.months.map((m,i)=>[m,a.values[i]]),v=>data.currency+' '+v.toFixed(2)));card.append(apply);btn.remove()
+ }catch(e){status.textContent=e.message}}
+ card.append(btn)
+ }
+ }
+ }
+ }catch(e){status.textContent=e.message}
+}
+function combineBills(current,incoming){
+ if(current.currency!==incoming.currency&&(current.lines.length||current.budget))throw Error('Currency mismatch. Import matching bills without mixing currencies.')
+ const keys=new Set(incoming.lines.map(r=>JSON.stringify([r[0],r[1].toLowerCase()])))
+ return cleanBilling({lines:current.lines.filter(r=>!keys.has(JSON.stringify([r[0],r[1].toLowerCase()]))).concat(incoming.lines),currency:incoming.currency,budget:current.budget})
+}
