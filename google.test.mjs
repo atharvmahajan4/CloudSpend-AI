@@ -5,7 +5,7 @@ const env={GOOGLE_CLIENT_ID:'1234-test.apps.googleusercontent.com',DATABASE_URL:
 const get=(path,cookie='')=>worker.fetch(new Request(origin+path,{headers:{cookie}}),env)
 const page=await get('/')
 const html=await page.text()
-assert(html.includes('Access your workspace')&&!html.includes('cloudSpend1'))
+assert(html.includes('Welcome back')&&html.includes('id="extra" hidden')&&html.includes('Retry Google sign-in')&&!html.includes('cloudSpend1'))
 const nonce=page.headers.get('set-cookie').split(';')[0]
 assert(html.includes(nonce.split('=')[1]))
 assert.equal((await get('/desk.js')).status,401)

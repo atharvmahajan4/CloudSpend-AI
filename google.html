@@ -2,18 +2,35 @@
 <title>Sign in · CloudSpend AI</title>
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at top left,#224f91,transparent 64%),#0f1d37;font:15px/1.6 system-ui;color:#142442}main{background:white;width:min(440px,94vw);padding:36px;border-radius:24px;box-shadow:0 20px 80px #0003}b{font-size:22px}span{color:#2458de}h1{letter-spacing:-1px;font-size:28px;margin:28px 0 0}p,small{color:#536480}#msg{color:#92331f}input,select{display:block;padding:11px;width:100%;border-radius:9px;border:1px solid #ccd6e4;font:inherit;margin:6px 0 16px}#googleBtn{min-height:44px;margin:24px 0 12px}small{display:block}
-body{background:repeating-radial-gradient(ellipse at 0 110%,transparent 0 28px,#c8f5600a 29px 30px),#111315;color:#f5f5f0}main{background:#1c1f23;border:1px solid #363b36}span{color:#c8f560}p,small{color:#b6bcb0}#msg{color:#ffb547}input,select{background:#111315;color:inherit;border-color:#454b41;color-scheme:dark}b:before{content:"◒";color:#c8f560;margin-right:9px}</style>
-<main><b>CloudSpend <span>AI</span></b><h1>Access your workspace</h1><p>Review cloud bills, license costs and upcoming renewals.</p>
-<label>Choose an action<select id="action"><option value="login">Sign in to a linked account</option><option value="new">Create a new workspace</option><option value="link">Link an existing CloudSpend account</option><option value="join">Accept a team invitation</option></select></label>
+body{background:repeating-radial-gradient(ellipse at 0 110%,transparent 0 28px,#c8f5600a 29px 30px),#111315;color:#f5f5f0}main{background:#1c1f23;border:1px solid #363b36}span{color:#c8f560}p,small{color:#b6bcb0}#msg{color:#ffb547}input,select{background:#111315;color:inherit;border-color:#454b41;color-scheme:dark}b:before{content:"◒";color:#c8f560;margin-right:9px}[hidden]{display:none!important}button,summary{color:#c8f560;cursor:pointer;background:none;border:0;font:inherit;padding:6px 0;text-align:left}button{display:block}summary{display:list-item;color:#b6bcb0;font-size:13px}hr{border:0;border-top:1px solid #383b3a;margin:24px 0 15px}#googleBtn{display:flex;justify-content:center}#retry{border:1px solid #c8f560;padding:9px 15px;border-radius:9px}</style>
+<main><b>CloudSpend <span>AI</span></b><h1 id="heading">Welcome back</h1><p id="guide">Sign in with the Google account you used before. Your workspace will open automatically.</p>
 <label id="extra" hidden><strong id="prompt"></strong><input id="entry" autocomplete="off"></label>
-<div id="googleBtn"></div><p role="status" id="msg"></p><small>Use the same Google account each time. Your Google password stays with Google.</small></main>
+<div id="googleBtn"></div><p id="loading" role="status">Loading Google sign-in…</p>
+<button id="retry" hidden onclick="location.reload()">Retry Google sign-in</button><p role="status" id="msg"></p><button id="back" hidden onclick="choose('login')">← Back to Google sign-in</button>
+<div id="options"><hr><small>First time here?</small>
+<button onclick="choose('new')">Create a new workspace</button>
+<button onclick="choose('join')">Accept a team invitation</button>
+<details><summary>Have an older CloudSpend login key?</summary><button onclick="choose('link')">Link my key to Google</button></details></div></main>
 <script>
-const action=document.getElementById('action'),input=document.getElementById('entry'),msg=document.getElementById('msg')
-action.onchange=()=>{
+const action={value:'login'},input=document.getElementById('entry'),msg=document.getElementById('msg')
+function choose(mode){
+ action.value=mode
+ document.getElementById('heading').textContent={login:'Welcome back',new:'Create a workspace',join:'Join a team',link:'Link your account'}[mode]
+ document.getElementById('guide').textContent=mode==='login'?'Use the Google account you signed in with before.':'Enter the details below, then continue with Google.'
+ document.getElementById('options').hidden=mode!=='login'
+ document.getElementById('back').hidden=mode==='login'
+
  document.getElementById('extra').hidden=action.value==='login'
  document.getElementById('prompt').textContent=({link:'CloudSpend login key',join:'One-time invitation code',new:'Company name'})[action.value]||''
  input.type=action.value==='new'?'text':'password';input.value='';msg.textContent=''
 }
+const loading=document.getElementById('loading'),retry=document.getElementById('retry')
+function failed(message){
+ clearTimeout(timer)
+ loading.textContent=message
+ retry.hidden=false
+}
+const timer=setTimeout(()=>failed('Google sign-in is taking longer than expected. Check your connection and retry.'),12000)
 async function done({credential}){
  const mode=action.value,value=input.value.trim()
  if(mode!=='login'&&!value){msg.textContent='Fill in the requested field and select Google again.';return}
@@ -30,11 +47,16 @@ async function loadGoogle(){
  try{
  const res=await fetch('/google-check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nonce})})
  const result=await res.json()
- if(!result.ok){msg.textContent=result.error;return}
- }catch{msg.textContent='Unable to contact CloudSpend. Reload this tab.';return}
+ if(!result.ok){failed(result.error);return}
+ 
 
  google.accounts.id.initialize({client_id:'CLIENT_ID_HERE',nonce,callback:done,auto_select:false})
  google.accounts.id.renderButton(document.getElementById('googleBtn'),{theme:'outline',size:'large',text:'continue_with',width:260})
+ const frame=document.querySelector('#googleBtn iframe')
+ function ready(){clearTimeout(timer);loading.textContent='';retry.hidden=true}
+ if(frame)frame.addEventListener('load',ready,{once:true})
+ else if(document.querySelector('#googleBtn [role="button"]'))ready()
+ }catch{failed('Google sign-in could not start. Check your connection and retry.')}
 }
 </script>
-<script src="https://accounts.google.com/gsi/client" onload="loadGoogle()" onerror="document.getElementById('msg').textContent='Google sign-in could not load. Refresh to try again.'" async></script></html>
+<script src="https://accounts.google.com/gsi/client" onload="loadGoogle()" onerror="failed('Google sign-in could not load. Check whether accounts.google.com is blocked.')" async></script></html>

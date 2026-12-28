@@ -87,7 +87,7 @@ async function googleAuth(req,b,sql,client){
   }else return out({error:'Invalid action'},400)
  }
  const user=await sql(q+' INSERT INTO sessions(token,person,google_login) SELECT $1,id,true FROM who RETURNING person',...args)
- if(!user)return out({error:b.mode==='login'?'Choose Create a new workspace, Link an existing account or Accept a team invitation.':'Check your key or invitation.'},401)
+ if(!user)return out({error:b.mode==='login'?'No workspace is linked to this Google account. Try the Google account you used before. New here? Choose an option below.':'Check your key or invitation.'},401)
  const res=out({},200,token)
  res.headers.append('Set-Cookie','__Host-google=gone; Path=/; Max-Age=0; Secure; SameSite=Strict; HttpOnly')
  return res
