@@ -73,7 +73,7 @@ const conn=env.DATABASE_URL
 const res=await fetch('https://'+new URL(conn).hostname+'/sql',{signal:AbortSignal.timeout(12000),method:'POST',headers:{'Neon-Connection-String':conn,'Content-Type':'application/json','Neon-Raw-Text-Output':'true','Neon-Array-Mode':'false'},body:JSON.stringify({query,params})})
 if(!res.ok)throw Error('db')
 return (await res.json()).rows[0]}
-const getSession=async()=>hash(req.headers.get('Cookie')?.match(/(?:^|; )__Host-cs=([^;]+)/)?.[1]||'')
+const getSession=async()=>hash(req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-cs=([^;]+)/)?.[1]||'')
 if(client){
  if(p==='/'||p==='/finance.js'||p==='/desk.js'||p==='/ui.css'){
   const signed=req.headers.get('Cookie')?.includes('__Host-cs=')&&await sql('SELECT person FROM sessions WHERE token=$1 AND google_login AND expires>now()',await getSession())
@@ -105,9 +105,9 @@ let b
 try{b=JSON.parse(body)}catch{return out({error:'Expected JSON'},400)}
 if(!b||typeof b!=='object'||Array.isArray(b))return out({error:'Expected object'},400)
 if(bridge)return await handleBridge(req,b,sql)
-const sid=await hash(req.headers.get('Cookie')?.match(/(?:^|; )__Host-cs=([^;]+)/)?.[1]||'')
+const sid=await hash(req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-cs=([^;]+)/)?.[1]||'')
 if(p==='/google-check'&&client)return preflight(req,b)
-if(p==='/logout'){await sql('DELETE FROM sessions WHERE token=$1',sid);return out({},200,'gone')}
+if(p==='/logout'){await sql('DELETE FROM sessions WHERE token=$1',sid);const logout=out({},200,'gone');logout.headers.append('Set-Cookie',logout.headers.get('Set-Cookie')+'; Partitioned');return logout}
 if(p==='/google'&&!client)return out({error:'Google sign-in disabled'},404)
 if(['/signup','/join','/login','/recover','/google'].includes(p)){
  const name=String(b.name||'').trim(),org=String(b.org||'').trim()
@@ -155,7 +155,7 @@ if(p==='/backup-key'){
  const r=await sql('UPDATE members SET recovery_hash=$1 WHERE id=$2 AND secret=$3 RETURNING id',await hash(backup),u.id,await hash(String(b.code||'').trim()))
  return r?out({backup}):out({error:'Incorrect login key'},403)
 }
-if(p==='/logout-all'){await sql('DELETE FROM sessions WHERE person=$1',u.id);return out({},200,'gone')}
+if(p==='/logout-all'){await sql('DELETE FROM sessions WHERE person=$1',u.id);const logout=out({},200,'gone');logout.headers.append('Set-Cookie',logout.headers.get('Set-Cookie')+'; Partitioned');return logout}
 const write=async(action,value)=>{
  if(!/^\d{1,9}$/.test(String(b.rev)))return out({error:'Invalid revision'},400)
  const a=await sql('SELECT cs_write($1,$2,$3,$4::jsonb) AS rev',sid,b.rev,action,JSON.stringify(value))

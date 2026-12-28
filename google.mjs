@@ -41,10 +41,13 @@ async function verifyGoogle(token,audience,nonce){
 function googleFailure(err){
  const stage=err.stage||'TOKEN'
  console.error('Google sign-in check: '+stage)
- const message=({COOKIE:'Sign-in cookie unavailable. Open this site directly in Chrome and allow site cookies.',NONCE:'This login page expired. Reload this tab and choose Google again.',KEYS:'Cannot reach Google signing keys. Please retry shortly.',TIME:'Google sign-in expired. Sign in again.',PROFILE:'Please use a verified Google account.',CLIENT:'Google client configuration mismatch.'})[stage]||'Google sign-in could not be verified. Please try again.'
+ const message=({COOKIE:'Your browser did not return the sign-in cookie.',NONCE:'This login page expired. Reload this tab and choose Google again.',KEYS:'Cannot reach Google signing keys. Please retry shortly.',TIME:'Google sign-in expired. Sign in again.',PROFILE:'Please use a verified Google account.',CLIENT:'Google client configuration mismatch.'})[stage]||'Google sign-in could not be verified. Please try again.'
  return out({error:message+' ['+stage+']'},401)
 }
-function readNonce(req){return req.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-google=([^;]+)/)?.[1]}
+function readNonce(req){
+ const cookies=req.headers.get('Cookie')||''
+ return cookies.match(/(?:^|;\s*)__Host-google=([^;]+)/)?.[1]||cookies.match(/(?:^|;\s*)__Host-csChallenge=([^;]+)/)?.[1]
+}
 const signInCookie=nonce=>'__Host-google='+nonce+'; Path=/; Max-Age=600; Secure; SameSite=Strict; HttpOnly'
 async function preflight(req,b){
  // A direct navigation may not have stored the initial cookie. Issue a
@@ -53,7 +56,9 @@ async function preflight(req,b){
   const existing=readNonce(req)
   const nonce=/^[a-f0-9-]{72}$/.test(existing||'')?existing:key()
   const response=out({nonce})
-  response.headers.set('Set-Cookie',signInCookie(nonce))
+  response.headers.set('Set-Cookie',b.partitioned&&!existing
+   ?signInCookie(nonce).replace('__Host-google=', '__Host-csChallenge=')+'; Partitioned'
+   :signInCookie(nonce))
   return response
  }
  try{
@@ -99,6 +104,10 @@ async function googleAuth(req,b,sql,client){
  const user=await sql(q+' INSERT INTO sessions(token,person,google_login) SELECT $1,id,true FROM who RETURNING person',...args)
  if(!user)return out({error:b.mode==='login'?'No workspace is linked to this Google account. Try the Google account you used before. New here? Choose an option below.':'Check your key or invitation.'},401)
  const res=out({},200,token)
+ if(!/(?:^|;\s*)__Host-google=/.test(req.headers.get('Cookie')||'')){
+  res.headers.set('Set-Cookie',res.headers.get('Set-Cookie')+'; Partitioned')
+ }
+ res.headers.append('Set-Cookie','__Host-csChallenge=gone; Path=/; Max-Age=0; Secure; SameSite=Strict; HttpOnly; Partitioned')
  res.headers.append('Set-Cookie','__Host-google=gone; Path=/; Max-Age=0; Secure; SameSite=Strict; HttpOnly')
  return res
 }
