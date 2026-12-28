@@ -6,4 +6,5 @@ __pycache__/
 aws-bills.csv
 invoice-review.csv
 *.pdf
-.openai/\ndist/server/\n
+.openai/
+dist/server/

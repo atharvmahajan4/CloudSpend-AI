@@ -99,3 +99,38 @@ function askCosts(){
  }
  question.onchange=display;display();modal.showModal()
 }
+
+async function localPost(path,body){
+ const response=await fetch('/api/v1/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-CloudSpend':'local'},body:JSON.stringify(body)})
+ const result=await response.json()
+ if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'Invalid request')
+ return result
+}
+async function syncProvider(providerName){
+ if(!confirm('Read six completed months from '+providerName+'? Provider API or query fees may apply. You can review totals before saving.'))return
+ try{
+ const result=await localPost('sync/'+providerName,{})
+ if(ledger.currency!==result.currency&&ledger.lines.length)throw Error('Currency differs. Export and separate currencies before importing.')
+ const incoming=cleanBilling({...result,budget:0})
+ const keep=ledger.lines.filter(r=>r[1].toLowerCase()!==providerName.toLowerCase()||!incoming.lines.some(n=>n[0]===r[0]))
+ const next=cleanBilling({lines:keep.concat(incoming.lines),currency:result.currency,budget:ledger.currency===result.currency?ledger.budget:0})
+ const a=analyzeBills(incoming.lines)
+ if(confirm(providerName+' · '+incoming.lines.length+' rows. '+a.latest+' total '+result.currency+' '+a.values.at(-1).toFixed(2)+'. Replace this provider’s matching months?'))await storeBills(next)
+ }catch(e){alert(e.message)}
+}
+function modelPanel(){
+ const b=billData(),a=analyzeBills(b.lines)
+ const summary=JSON.stringify({licenses:{sample:isDemo,monthlyINR:sum(cost),potentialINR:sum(save),inactive:sum(r=>r[1]-r[2])},cloud:{sample:experimenting,currency:b.currency,budget:b.budget||null,months:a.months.slice(-12),charges:a.values.slice(-12),forecast:a.forecast,spikeCount:a.spikes.length}})
+ billDialog.innerHTML='<h2>Local AI assistant</h2><p>Only totals and your question go to your local Ollama model. Check estimates before acting.</p><form id="promptForm"><input id="questionText" required maxlength=500 placeholder="Ask about spend"><button class="blue">Ask</button></form><p id="replyText" style="white-space:pre-wrap"></p><button onclick="billDialog.close()">Close</button>'
+ billDialog.showModal()
+ const output=el('replyText')
+ el('promptForm').onsubmit=async e=>{e.preventDefault();const btn=e.target.querySelector('button');btn.disabled=true;output.textContent='Calculating…';try{output.textContent=(await localPost('ask',{summary,question:el('questionText').value})).answer}catch(err){output.textContent=err.message}finally{btn.disabled=false}}
+}
+if(document.documentElement.dataset.api==='on')addEventListener('DOMContentLoaded',async()=>{
+ try{
+ const options=await (await fetch('/api/v1/options')).json()
+ const target=document.querySelector('.top .row')
+ for(const name of options.providers){const btn=document.createElement('button');btn.textContent='Sync '+name;btn.onclick=()=>syncProvider(name);target.prepend(btn)}
+ if(options.model){const btn=document.createElement('button');btn.textContent='Ask local AI';btn.onclick=modelPanel;target.prepend(btn)}
+ }catch{}
+})

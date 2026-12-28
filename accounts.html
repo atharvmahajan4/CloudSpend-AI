@@ -17,21 +17,43 @@ function box(content){
 account.innerHTML=content+'<button onclick="account.close()">Close</button>'
 if(!account.open)account.showModal()}
 function auth(type='login'){
-box('<h2>Cloud workspace</h2><button onclick="auth()">Sign in</button><button onclick="auth(\'signup\')">Create team</button><button onclick="auth(\'join\')">Join team</button><hr><form id="accessForm">'+
-(type==='login'?'':'<label>Your name<input name="name" required maxlength=50></label>')+
-(type==='signup'?'<label>Company name<input name="org" required maxlength=60></label><p>You will receive a private login key. Save it in your password manager.</p>':'<label>'+(type==='login'?'Private login key':'One-time invitation code')+'<input name="code" type=password required autocomplete=off></label>')+
+box('<h2>Cloud workspace</h2><button onclick="auth()">Sign in</button><button onclick="auth(\'signup\')">Create team</button><button onclick="auth(\'join\')">Join team</button><button id=recoverAction type=button>Recover account</button><hr><form id="accessForm">'+
+(['login','recover'].includes(type)?'':'<label>Your name<input name="name" required maxlength=50></label>')+
+(type==='signup'?'<label>Company name<input name="org" required maxlength=60></label><p>You will receive a private login key. Save it in your password manager.</p>':'<label>'+(type==='recover'?'One-time recovery key':type==='login'?'Private login key':'One-time invitation code')+'<input name="code" type=password required autocomplete=off></label>')+
 '<button class=blue>Continue</button></form><p>Local data stays separate. Cloud accounts work inside this private site.</p>')
+recoverAction.onclick=()=>auth('recover')
 accessForm.onsubmit=async e=>{e.preventDefault();const formEl=e.currentTarget,btn=formEl.querySelector('button');btn.disabled=true
 try{let result=await api(type,Object.fromEntries(new FormData(formEl)))
-if(result.secret){box('<h2>Save your private login key</h2><p>This key is shown once. Anyone with it can access your account. There is no recovery yet.</p><input readonly id=loginKey onclick="this.select()"><button class=blue onclick="location.reload()">I saved my key</button>');loginKey.value=result.secret;account.onclose=()=>location.reload()}
+if(result.secret){
+ box('<h2>Save both keys</h2><p>Each key is shown once. Keep the recovery key separately. Using it replaces both keys and signs out older sessions.</p><label>Login key<input readonly id=loginKey onclick="this.select()"></label><label>Recovery key<input readonly id=backupKey onclick="this.select()"></label><button class=blue id=savedKeys>I saved both keys</button>')
+ loginKey.value=result.secret;backupKey.value=result.recovery
+ account.lastElementChild.remove()
+ account.oncancel=e=>e.preventDefault()
+ savedKeys.onclick=()=>location.reload()
+}
 else location.reload()}catch(err){alert(err.message);btn.disabled=false}}
 }
 identity.onclick=()=>me?teamPanel():auth()
 async function teamPanel(){
 box('<h2>'+esc(me.title)+'</h2><p>'+esc(me.label)+' · '+me.access+'</p><div id=peopleList></div><button onclick="api(\'logout\').then(()=>location.reload()).catch(e=>alert(e.message))">Sign out</button>')
+peopleList.insertAdjacentHTML('beforebegin','<button id=rotate>Replace recovery key</button><button id=revoke>Sign out everywhere</button>')
+rotate.onclick=()=>{
+ box('<h2>Replace recovery key</h2><p>This invalidates the previous recovery key.</p><label>Current login key<input type=password autocomplete=off id=verifyKey></label><button id=issueBackup>Generate new key</button>')
+ issueBackup.onclick=async()=>{try{let r=await api('backup-key',{code:verifyKey.value});box('<h2>Save this recovery key</h2><input id=backupKey readonly onclick="this.select()">');backupKey.value=r.backup}catch(e){alert(e.message)}}
+}
+revoke.onclick=async()=>{if(confirm('Sign out of all devices?'))try{await api('logout-all');location.reload()}catch(e){alert(e.message)}}
 if(me.access!=='Owner')return
 try{let people=JSON.parse((await api('team')).people)
 peopleList.innerHTML=people.map(x=>'<p>'+esc(x.name)+' · '+esc(x.role)+(x.role==='Owner'?'':' <button data-remove="'+x.id+'">Remove</button>')+'</p>').join('')+'<hr><label>New member role<select id=rolePick><option>Viewer</option><option>Editor</option></select></label><button class=blue id=newInvite>Create invite code</button><div id=inviteResult></div>'
+peopleList.insertAdjacentHTML('beforeend','<button id=cancelCodes>Revoke pending invites</button><button id=versions>Version history</button>')
+cancelCodes.onclick=async()=>{if(confirm('Revoke all unused invitation codes?'))try{await api('cancel-invites');inviteResult.textContent='Pending codes revoked.'}catch(e){alert(e.message)}}
+versions.onclick=async()=>{
+ try{
+ const history=JSON.parse((await api('history')).history)
+ box('<h2>Version history</h2><p>Last 20 snapshots before changes. Restore replaces both subscriptions and cloud bills. Team access stays unchanged.</p>'+ (history.length?history.map(h=>'<hr><b style="font-size:16px">Version '+h.rev+' · '+h.apps+' apps · '+h.charges+' charges</b><p>Before '+esc(h.operation)+' by '+esc(h.actor)+' · '+new Date(h.at).toLocaleString()+'</p><button data-rev="'+h.rev+'">Restore version '+h.rev+'</button>').join(''):'<p>No saved changes yet.</p>'))
+ account.querySelectorAll('[data-rev]').forEach(button=>button.onclick=async()=>{if(confirm('Restore both datasets from version '+button.dataset.rev+'?'))try{await api('restore',{version:Number(button.dataset.rev),rev:me.rev});location.reload()}catch(e){alert(e.message)}})
+ }catch(e){alert(e.message)}
+}
 peopleList.querySelectorAll('[data-remove]').forEach(el=>el.onclick=async()=>{if(confirm('Remove this member and revoke their sessions?'))try{await api('remove',{id:el.dataset.remove});teamPanel()}catch(e){alert(e.message)}})
 newInvite.onclick=async()=>{try{let r=await api('invite',{role:rolePick.value});inviteResult.innerHTML='<p>Single use · 24 hours. Recipient also needs site access.</p><input readonly onclick="this.select()">';inviteResult.lastChild.value=r.code}catch(e){alert(e.message)}}
 }catch(e){alert(e.message)}}
@@ -40,10 +62,10 @@ render=()=>{localRender();if(me){workspace.textContent=me.title+' / '+me.access;
 edit=i=>me?.access==='Viewer'?alert('Viewer access is read-only'):localEdit(i)
 commit=async(data,s=false)=>{
 if(!me)return localCommit(data,s)
-if(busy)return alert('Saving. Retry in a moment.')
+if(busy)throw Error('Saving. Retry in a moment.')
 busy=true;mode.textContent='Saving…'
 try{let result=await api('save',{items:data,rev:me.rev});me.rev=result.rev;rows=data;search.value='';render()}
-catch(e){mode.textContent='Unsaved';alert(e.message)}finally{busy=false}}
+catch(e){mode.textContent='Unsaved';throw e}finally{busy=false}}
 tabs.inert=true;document.querySelector('main').inert=true;identity.disabled=true
 api('me').then(u=>{me=u;ledger=u.billing;experimenting=false;chosen=provider="";rows=u.items;isDemo=false;document.body.classList.add('cloud');if(u.access==='Viewer')document.body.classList.add('viewer');identity.textContent='Team · '+u.label;render()}).catch(e=>{if(e.status!==401)mode.textContent='Cloud offline · Local only'}).finally(()=>{identity.disabled=false;tabs.inert=false;document.querySelector('main').inert=false})
 </script>

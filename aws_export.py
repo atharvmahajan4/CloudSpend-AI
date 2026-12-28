@@ -40,7 +40,7 @@ def request(months, token):
             "--output", "json", "--no-cli-pager"]
     if token:
         args.extend(["--next-page-token", token])
-    return json.loads(subprocess.check_output(args))
+    return json.loads(subprocess.check_output(args,timeout=90))
 
 
 if __name__ == "__main__":

@@ -31,10 +31,50 @@ Choose one currency per cloud history (USD, EUR, GBP or INR). No FX conversion i
 
 ## Hosted architecture
 
-Node 24 runs `node build.cjs` to generate dist/server/index.js from the UI, accounts.html and worker.mjs. The Worker serves both dashboard and team API. Apply schema.sql once to an empty Neon PostgreSQL database. Configure DATABASE_URL as a server secret. Retain an outer private access gate. The build bundles the UI without credentials.
+Node 24 runs `node build.cjs` to generate dist/server/index.js from the UI, accounts.html and worker.mjs. The Worker serves both dashboard and team API. Apply schema.sql once to an empty Neon PostgreSQL database, then migrations/002.sql. Existing v1 databases need only the migration. Configure DATABASE_URL as a server secret. Retain an outer private access gate. The build bundles the UI without credentials.
 
-Owner, Editor and Viewer share company records. Only owners issue single-use invite codes (24 hours). Viewers cannot write. Session cookies expire after 12 hours. Save the generated login key securely. Recovery, MFA, email invitations and public signup hardening are pending. Optimistic revision checks prevent stale updates. Local history is never synced automatically.
+Owner, Editor and Viewer share company records. Only owners issue single-use invite codes (24 hours). Viewers cannot write. Session cookies expire after 12 hours. Save the generated login key securely. Save the separate one-use recovery key. Using it issues two new keys and invalidates prior sessions. Existing users can open Team → Replace recovery key and provide their current login key. Owners can inspect or restore the last 20 revisions under Team → Version history. Restores cover both datasets, leave team members unchanged and create a new revision. Keep independent backups. Optimistic revision checks prevent stale updates. Local history is never synced automatically.
 
-## Checks and limitations
+## Optional local integrations
 
-Run `node build.cjs && node test.cjs && node finance.test.cjs && node check.mjs` and `python -m unittest test_tools`. Worker permission tests mock the database response. AWS tests simulate paginated charges. These checks do not verify live provider access. Live Azure/GCP sync, resource-level telemetry, automated remediation and an LLM copilot are outside the current build.
+Run these from a trusted workstation with only the relevant read permissions. The local API binds to localhost. These optional features are disabled on the private hosted Worker. None of the cloud CLI profiles belong in this repository.
+
+| Feature | Local setup |
+| --- | --- |
+| AWS | Configure the AWS CLI with Cost Explorer read access. |
+| Azure | Sign in through Azure CLI and set AZURE_SUBSCRIPTION_ID. The importer uses daily pretax actual costs, grouped by service. |
+| Google Cloud | Configure bq with permission to query the billing export. Set GCP_BILLING_TABLE to project.dataset.table. Queries have a 1 GB billed-bytes limit. |
+| Local language model | Start Ollama and set OLLAMA_MODEL to an installed model tag. Ask local AI sends a question and numerical summaries to the local model. Check model answers against the dashboard. |
+| Budget email | Run the preview command below. Delivery requires an explicit --send flag and SMTP_HOST, SMTP_USER, SMTP_PASSWORD and ALERT_RECIPIENT in the environment. The client uses SMTP over TLS on port 465. It sends only when over budget. |
+
+Example Windows PowerShell session for AWS only
+
+```powershell
+$env:CLOUDSPEND_PROVIDERS = "AWS"
+python -m uvicorn backend:app --host 127.0.0.1 --port 8000
+```
+
+Use a comma-separated list such as AWS,Azure,GCP to enable multiple connectors. Select Sync in the local UI. Each request may incur provider costs. Inspect totals before replacing overlapping months. The dashboard keeps other providers and rejects currency conflicts. These are manual imports for six completed months. Invoice discounts, credits and tax treatments differ by provider.
+
+```sh
+python notify.py aws-bills.csv --budget 850 --currency USD
+```
+
+## Verification
+
+Use Python 3.12 and Node.js 24. For the API tests install httpx alongside requirements.txt.
+
+```sh
+node build.cjs
+node test.cjs
+node finance.test.cjs
+node check.mjs
+node auth.test.mjs
+python -m unittest test_tools test_api
+```
+
+The worker tests simulate the Neon HTTP response. The SQL integration test in dbcheck.sql exercises owner writes, viewer restrictions, conflicts, expiration and restore in PostgreSQL. It rolls its fixtures back. CI includes a separate database service, Docker build and health probe. /health reports process availability only.
+
+## Deployment limits
+
+Keep the hosted installation private. Before granting additional access, verify end-to-end login and logout behind the hosting gate, test a disposable workspace, confirm backup retention and run the CI jobs. The private hosting gate and team invite are separate. Generated keys are the only application sign-in method. There is no Google OAuth or second factor. Cloud resource shutdown and automated remediation are intentionally disabled. The integrations use simulated provider responses in tests.

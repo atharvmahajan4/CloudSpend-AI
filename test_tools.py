@@ -14,3 +14,11 @@ class ImportTests(unittest.TestCase):
             return {"ResultsByTime": [{"TimePeriod": {"Start": "2026-01-01"}, "Groups": [group]}],
                     "NextPageToken": None if token else "more"}
         self.assertEqual(export_months(2, request), [("2026-01", "AWS", "EC2", "6.50")])
+
+    def test_budget(self):
+        from notify import digest
+        from decimal import Decimal
+        rows=[dict(month='2026-01',provider='AWS',service='EC2',cost='7.50')]
+        self.assertTrue(digest(rows,Decimal(7),'USD')[0])
+        self.assertFalse(digest(rows,Decimal(8),'USD')[0])
+        self.assertRaises(ValueError,digest,rows+rows,Decimal(8),'USD')

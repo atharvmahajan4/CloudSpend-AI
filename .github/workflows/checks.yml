@@ -15,3 +15,28 @@ jobs:
           python-version: '3.12'
       - run: node build.cjs && node test.cjs && node finance.test.cjs && node check.mjs
       - run: python -m unittest test_tools
+      - run: node auth.test.mjs
+      - run: python -m pip install -r requirements.txt httpx && python -m unittest test_api
+      - run: docker build -t cloudspend:ci .
+      - name: Check container health
+        run: |
+          docker run -d --name cloudspend-test -p 127.0.0.1:8000:8000 cloudspend:ci
+          curl --fail --retry 8 --retry-connrefused http://127.0.0.1:8000/health
+          docker stop cloudspend-test
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify schema, roles, stale writes and recovery
+        env:
+          PGPASSWORD: fixture-only
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f schema.sql -f migrations/002.sql -f dbcheck.sql
