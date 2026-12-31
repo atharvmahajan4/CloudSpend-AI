@@ -1,6 +1,9 @@
 # CloudSpend AI
 
-[Open CloudSpend on Render](https://cloudspend-ai-atharv.onrender.com)
+[Open CloudSpend AI](https://cloudspend-ai-atharv.onrender.com/) · [Check server status](https://cloudspend-ai-atharv.onrender.com/health)
+
+If Render shows “Application loading”, leave the tab open while the server starts. Once the status page shows `ok`, reopen the app to sign in with Google.
+
 A FinOps dashboard for reviewing SaaS seats and monthly cloud charges. It separates estimated savings from actual spending and runs without a paid API.
 
 ## Try the dashboard
