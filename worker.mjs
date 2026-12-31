@@ -63,7 +63,7 @@ async function assistant(env,u,b,sql){
 
 export default {async fetch(req,env){
 const url=new URL(req.url),p=url.pathname
-if(p==='/health'&&req.method==='GET')return out({service:'cloudspend',status:'ok'})
+if(p==='/health'&&req.method==='GET')return Response.json({service:'cloudspend',status:'ok'},{headers:{'Access-Control-Allow-Origin':'*','Cache-Control':'no-store'}})
 if(p==='/rates'&&req.method==='GET')return fx(url)
 const client=env.GOOGLE_CLIENT_ID
 if(client&&!/^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(client))return out({error:'Google configuration error'},503)
