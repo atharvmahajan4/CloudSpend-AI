@@ -1,5 +1,23 @@
 # CloudSpend AI
 
+**Cloud FinOps & SaaS license intelligence | Cost analysis · Multi-tenant workspace**
+
+CloudSpend AI brings imported cloud charges, license usage and renewal dates into a unified FinOps dashboard. It distinguishes measured spending from potential savings and supports controlled, read-only billing imports.
+
+[Hosted application](https://cloudspend-ai-atharv.onrender.com/) · [Service status](https://cloudspend-ai-atharv.onrender.com/health) · [Local walkthrough](#try-the-dashboard) · [Architecture](#hosted-architecture) · [Verification](#verification)
+
+## Engineering highlights
+
+- Cloud cost breakdown by provider, service and month, plus budget comparisons and trend estimates.
+- SaaS seat utilization, renewal tracking and potential savings calculations.
+- Role-based shared workspaces, optimistic revision checks and snapshot restoration.
+- Optional read-only AWS, Azure and Google Cloud billing imports via a private runner.
+- Offline/local dashboard and testable server-side analysis; optional AI explanations.
+
+**Stack:** Node.js · JavaScript · Python · FastAPI · PostgreSQL/Neon · Docker · GitHub Actions
+
+**Review note:** Forecasts are estimates, not guaranteed savings. The hosted workspace may require sign-in; local sample data is available separately.
+
 [Open CloudSpend AI](https://cloudspend-ai-atharv.onrender.com/) · [Check server status](https://cloudspend-ai-atharv.onrender.com/health)
 
 If Render shows “Application loading”, leave the tab open while the server starts. Once the status page shows `ok`, reopen the app to sign in with Google.
